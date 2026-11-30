@@ -35,6 +35,8 @@ const SISI_MAKS = 2048;
 const KUALITAS = 0.8;
 const KUNCI_ANTREAN = 'antrean_foto';
 const folder = new Directory(Paths.document, 'foto-antrean');
+/** Foto form yang belum terkirim (draft pengolahan gabah); di folder dokumen agar tidak ikut dibersihkan OS. */
+export const folderDraft = new Directory(Paths.document, 'foto-draft');
 
 /** Minta izin lalu buka kamera/galeri. null = pengguna membatalkan. */
 export async function ambilFoto(sumber: 'kamera' | 'galeri'): Promise<ImagePicker.ImagePickerAsset | null> {
@@ -50,6 +52,20 @@ export async function ambilFoto(sumber: 'kamera' | 'galeri'): Promise<ImagePicke
   return hasil.canceled ? null : hasil.assets[0];
 }
 
+/** Kompres foto (JPEG, sisi terpanjang ≤ 2048px, tanpa EXIF) lalu simpan permanen di `ke`. */
+export async function kompres(asset: ImagePicker.ImagePickerAsset, ke: Directory, id = randomUUID()): Promise<File> {
+  const ctx = ImageManipulator.manipulate(asset.uri);
+  if (Math.max(asset.width, asset.height) > SISI_MAKS) {
+    ctx.resize(asset.width >= asset.height ? { width: SISI_MAKS } : { height: SISI_MAKS });
+  }
+  const terkompres = await (await ctx.renderAsync()).saveAsync({ compress: KUALITAS, format: SaveFormat.JPEG });
+
+  if (!ke.exists) ke.create();
+  const tujuan = new File(ke, `${id}.jpg`);
+  new File(terkompres.uri).move(tujuan);
+  return tujuan;
+}
+
 /** Kompres foto lalu simpan permanen di HP dan catat di antrean unggah. */
 export async function simpanLokal(
   asset: ImagePicker.ImagePickerAsset,
@@ -57,16 +73,8 @@ export async function simpanLokal(
   jenisFoto: string,
   pemilik: number,
 ): Promise<FotoLokal> {
-  const ctx = ImageManipulator.manipulate(asset.uri);
-  if (Math.max(asset.width, asset.height) > SISI_MAKS) {
-    ctx.resize(asset.width >= asset.height ? { width: SISI_MAKS } : { height: SISI_MAKS });
-  }
-  const terkompres = await (await ctx.renderAsync()).saveAsync({ compress: KUALITAS, format: SaveFormat.JPEG });
-
-  if (!folder.exists) folder.create();
   const id = randomUUID();
-  const tujuan = new File(folder, `${id}.jpg`);
-  new File(terkompres.uri).move(tujuan);
+  const tujuan = await kompres(asset, folder, id);
 
   const foto: FotoLokal = {
     id,

@@ -37,7 +37,10 @@ class PengolahanGabahResource extends JsonResource
             ] : null,
             'mo_id' => $pengolahan->mo_id,
             'terkunci' => $pengolahan->locked_at !== null,
-            'rendemen' => $hgl && $lhpk && (float) $lhpk->kuantum_olah_kg > 0
+            'no_out' => $pengolahan->no_out,
+            'tanggal_out' => $pengolahan->tanggal_out?->toDateString(),
+            'tahapan' => app(PengolahanStageService::class)->tahapan($pengolahan),
+            'rendemen' => $hgl?->hgl_kg !== null && (float) $lhpk?->kuantum_olah_kg > 0
                 ? round((float) $hgl->hgl_kg / (float) $lhpk->kuantum_olah_kg * 100, 2)
                 : null,
             'hgl' => $hgl ? $this->hglData($hgl) : null,
@@ -51,6 +54,12 @@ class PengolahanGabahResource extends JsonResource
                 ],
                 'ditolak_pada' => $pengolahan->riwayatPenolakan->last()->ditolak_pada,
             ] : null,
+            'riwayat_penolakan' => $pengolahan->riwayatPenolakan->map(fn ($r) => [
+                'tahap' => $r->tahap,
+                'catatan' => $r->catatan,
+                'ditolak_oleh' => $r->penolak?->username,
+                'ditolak_pada' => $r->ditolak_pada,
+            ])->values(),
             'aksi_tersedia' => app(PengolahanStageService::class)->aksiTersedia($pengolahan, $request->user()),
             'created_at' => $pengolahan->created_at,
             'updated_at' => $pengolahan->updated_at,
@@ -60,12 +69,13 @@ class PengolahanGabahResource extends JsonResource
     private function hglData(DataHgl $hgl): array
     {
         return [
-            'no_nota_timbang' => $hgl->no_nota_timbang,
             'tanggal_terima' => $hgl->tanggal_terima?->toDateString(),
             'hgl_kg' => $hgl->hgl_kg,
-            'jumlah_karung' => $hgl->jumlah_karung,
-            'keterangan' => $hgl->keterangan,
+            'estimasi_gabah_kg' => $hgl->estimasi_gabah_kg,
+            'plat_mobil' => $hgl->plat_mobil,
+            'supir' => $hgl->supir,
             'foto' => $this->foto($hgl, 'foto_nota_timbang'),
+            'locked_at' => $hgl->locked_at,
             'submitted_by' => $hgl->submittedBy ? ['id' => $hgl->submittedBy->id, 'username' => $hgl->submittedBy->username] : null,
         ];
     }
@@ -83,6 +93,7 @@ class PengolahanGabahResource extends JsonResource
             'menir_kg' => $lhpk->menir_kg,
             'katul_kg' => $lhpk->katul_kg,
             'foto' => $this->foto($lhpk, 'foto_lhpk'),
+            'locked_at' => $lhpk->locked_at,
             'submitted_by' => $lhpk->submittedBy ? ['id' => $lhpk->submittedBy->id, 'username' => $lhpk->submittedBy->username] : null,
         ];
     }

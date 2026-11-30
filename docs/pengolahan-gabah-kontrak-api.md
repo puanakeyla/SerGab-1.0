@@ -72,11 +72,11 @@ FE cukup menampilkan `message`, dan `errors[field][0]` di bawah input terkait.
   "terkunci": false,
   "rendemen": 62.40,
   "hgl": {
-    "no_nota_timbang": "NT/0098",
     "tanggal_terima": "2026-11-25",
     "hgl_kg": 7800.00,
-    "jumlah_karung": 156,
-    "keterangan": null,
+    "estimasi_gabah_kg": 20800.00,
+    "plat_mobil": "B 8882 ZY",
+    "supir": "CANDRA",
     "foto": [{ "jenis": "foto_nota_timbang", "url": "<signed-url>", "thumb_url": "<signed-url>" }],
     "submitted_by": { "id": 5, "username": "gudang01" }
   },
@@ -171,11 +171,11 @@ Gudang (alur GDG):
 ```json
 {
   "makloon_user_id": 7,
-  "no_nota_timbang": "NT/0098",
   "tanggal_terima": "2026-11-25",
   "hgl_kg": 7800,
-  "jumlah_karung": 156,
-  "keterangan": null
+  "estimasi_gabah_kg": 20800,
+  "plat_mobil": "B 8882 ZY",
+  "supir": "CANDRA"
 }
 ```
 

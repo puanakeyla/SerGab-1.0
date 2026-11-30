@@ -16,17 +16,19 @@ class DataHgl extends Model implements HasMedia
 
     protected $fillable = [
         'pengolahan_gabah_id',
-        'no_nota_timbang',
         'tanggal_terima',
         'hgl_kg',
-        'jumlah_karung',
-        'keterangan',
+        'estimasi_gabah_kg',
+        'plat_mobil',
+        'supir',
         'submitted_by',
+        'locked_at',
+        'locked_by',
     ];
 
     protected function casts(): array
     {
-        return ['tanggal_terima' => 'date', 'hgl_kg' => 'decimal:2'];
+        return ['tanggal_terima' => 'date', 'hgl_kg' => 'decimal:2', 'estimasi_gabah_kg' => 'decimal:2', 'locked_at' => 'datetime'];
     }
 
     public function pengolahanGabah(): BelongsTo

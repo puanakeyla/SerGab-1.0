@@ -41,6 +41,7 @@ function Navigasi() {
         </Stack.Protected>
         <Stack.Protected guard={bolehHalaman(user, '/pengolahan-gabah')}>
           <Stack.Screen name="pengolahan-gabah" options={{ title: 'Pengolahan Gabah' }} />
+          <Stack.Screen name="pengolahan-detail" options={{ title: 'Pengolahan' }} />
         </Stack.Protected>
       </Stack.Protected>
       <Stack.Protected guard={!user}>

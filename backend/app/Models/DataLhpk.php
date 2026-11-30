@@ -26,12 +26,15 @@ class DataLhpk extends Model implements HasMedia
         'menir_kg',
         'katul_kg',
         'submitted_by',
+        'locked_at',
+        'locked_by',
     ];
 
     protected function casts(): array
     {
         return [
             'tanggal_lhpk' => 'date',
+            'locked_at' => 'datetime',
             'kuantum_olah_kg' => 'decimal:2',
             'ka1' => 'decimal:2',
             'ka2' => 'decimal:2',

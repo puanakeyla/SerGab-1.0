@@ -20,6 +20,7 @@ class AksesPeran
         '/monitoring' => ['label' => 'Monitoring', 'roles' => ['admin']],
         '/rekap' => ['label' => 'Rekap Data', 'roles' => ['jemput_pangan', 'makloon', 'ub_jastasma', 'pengadaan', 'keuangan', 'admin']],
         '/admin/audit-logs' => ['label' => 'Audit Log', 'roles' => ['admin']],
+        '/admin/gudang' => ['label' => 'Data Gudang', 'roles' => ['admin']],
         '/pengolahan-gabah' => ['label' => 'Pengolahan Gabah', 'roles' => ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin']],
     ];
 

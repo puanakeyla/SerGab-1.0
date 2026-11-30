@@ -19,13 +19,15 @@ class PengolahanGabah extends Model
         'makloon_user_id',
         'gudang_id',
         'mo_id',
+        'no_out',
+        'tanggal_out',
         'locked_at',
         'created_by',
     ];
 
     protected function casts(): array
     {
-        return ['locked_at' => 'datetime'];
+        return ['locked_at' => 'datetime', 'tanggal_out' => 'date'];
     }
 
     public function makloon(): BelongsTo

@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Admin;
 
-use App\Models\Gudang;
 use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
@@ -68,72 +67,18 @@ class AdminUserTest extends TestCase
         $response->assertJsonValidationErrors('nama_maklon');
     }
 
-    public function test_admin_dapat_menugaskan_gudang_ke_user_dan_assignment_dihapus_saat_role_berubah(): void
+    public function test_akun_gudang_dibuat_tanpa_penugasan_gudang(): void
     {
+        // Petugas Gudang mengakses semua gudang; gudang dipilih per pengolahan, bukan di akun.
         Sanctum::actingAs($this->admin);
-        $gudang = Gudang::create([
-            'kode_gudang' => 'GD-ADMIN',
-            'nama_gudang' => 'Gudang Admin',
-            'is_active' => true,
-        ]);
 
-        $response = $this->postJson('/api/admin/users', [
+        $this->postJson('/api/admin/users', [
             'username' => 'petugas_gudang',
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'role_id' => Role::where('nama_role', 'gudang')->value('id'),
-            'gudang_id' => $gudang->id,
-            'is_active' => true,
-        ]);
-
-        $response->assertCreated()
-            ->assertJsonPath('data.gudang_id', $gudang->id)
-            ->assertJsonPath('data.gudang.nama_gudang', 'Gudang Admin');
-        $user = User::where('username', 'petugas_gudang')->firstOrFail();
-
-        $this->patchJson("/api/admin/users/{$user->id}", [
-            'username' => 'petugas_gudang_baru',
-        ])->assertOk()
-            ->assertJsonPath('data.gudang_id', $gudang->id);
-
-        $this->patchJson("/api/admin/users/{$user->id}", [
-            'role_id' => Role::where('nama_role', 'pengadaan')->value('id'),
-        ])->assertOk()
-            ->assertJsonPath('data.gudang_id', null);
-
-        $this->assertNull($user->fresh()->gudang_id);
-    }
-
-    public function test_role_gudang_wajib_ditugaskan_ke_gudang(): void
-    {
-        Sanctum::actingAs($this->admin);
-
-        $this->postJson('/api/admin/users', [
-            'username' => 'petugas_tanpa_gudang',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
-            'role_id' => Role::where('nama_role', 'gudang')->value('id'),
-        ])->assertUnprocessable()
-            ->assertJsonValidationErrors('gudang_id');
-    }
-
-    public function test_role_gudang_tidak_bisa_ditugaskan_ke_gudang_nonaktif(): void
-    {
-        Sanctum::actingAs($this->admin);
-        $gudang = Gudang::create([
-            'kode_gudang' => 'GD-NONAKTIF',
-            'nama_gudang' => 'Gudang Nonaktif',
-            'is_active' => false,
-        ]);
-
-        $this->postJson('/api/admin/users', [
-            'username' => 'petugas_gudang_nonaktif',
-            'password' => 'password123',
-            'password_confirmation' => 'password123',
-            'role_id' => Role::where('nama_role', 'gudang')->value('id'),
-            'gudang_id' => $gudang->id,
-        ])->assertUnprocessable()
-            ->assertJsonValidationErrors('gudang_id');
+        ])->assertCreated()
+            ->assertJsonMissingPath('data.gudang_id');
     }
 
     public function test_admin_dapat_mengubah_user_dan_membersihkan_nama_maklon_jika_bukan_makloon(): void

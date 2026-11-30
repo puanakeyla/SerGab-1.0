@@ -37,7 +37,7 @@ class PengolahanGabahController extends Controller
             ->when(isset($validated['status']), fn (Builder $q) => $q->where('status', $validated['status']))
             ->when(isset($validated['current_stage']), fn (Builder $q) => $q->where('current_stage', $validated['current_stage']))
             ->when(isset($validated['makloon_user_id']), fn (Builder $q) => $q->where('makloon_user_id', $validated['makloon_user_id']))
-            ->when(isset($validated['gudang_id']) && $request->user()->role->nama_role !== 'gudang', fn (Builder $q) => $q->where('gudang_id', $validated['gudang_id']))
+            ->when(isset($validated['gudang_id']), fn (Builder $q) => $q->where('gudang_id', $validated['gudang_id']))
             ->when(isset($validated['kategori']), function (Builder $q) use ($validated, $request) {
                 $role = $request->user()->role->nama_role;
                 match ($validated['kategori']) {
@@ -53,7 +53,6 @@ class PengolahanGabahController extends Controller
                 $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim($validated['q'])).'%';
                 $q->where(fn (Builder $search) => $search
                     ->where('no_pengolahan', 'like', $like)
-                    ->orWhereHas('hgl', fn (Builder $hgl) => $hgl->where('no_nota_timbang', 'like', $like))
                     ->orWhereHas('lhpk', fn (Builder $lhpk) => $lhpk->where('no_lhpk', 'like', $like)));
             })
             ->latest('id');
@@ -70,33 +69,22 @@ class PengolahanGabahController extends Controller
         return new PengolahanGabahResource($pengolahan);
     }
 
+    /** Form penerimaan HGL (Gudang); sama untuk buat alur GDG dan isi/perbaiki HGL. */
+    private const ATURAN_HGL = [
+        'tanggal_terima' => ['required', 'date'],
+        'hgl_kg' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+        'estimasi_gabah_kg' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
+        'plat_mobil' => ['required', 'string', 'max:20'],
+        'supir' => ['required', 'string', 'max:100'],
+    ];
+
+    /** Seperti buat transaksi TJP/MPP: cukup pilih gudang, nomor terbit sebagai draft. */
+    /** Makloon diisi di form tahap pertama; wajibnya diperiksa service (hanya tahap pertama). */
+    private const ATURAN_MAKLOON = ['makloon_user_id' => ['nullable', 'integer', 'exists:users,id']];
+
     public function store(Request $request)
     {
-        $role = $request->user()->role->nama_role;
-        $roleFields = $role === 'gudang'
-            ? [
-                'no_nota_timbang' => ['required', 'string', 'max:50'],
-                'tanggal_terima' => ['required', 'date'],
-                'hgl_kg' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
-                'jumlah_karung' => ['nullable', 'integer', 'min:0', 'max:4294967295'],
-                'keterangan' => ['nullable', 'string', 'max:5000'],
-            ]
-            : [
-                'gudang_id' => ['required', 'integer', 'exists:gudang,id'],
-                'no_lhpk' => ['required', 'string', 'max:50', 'unique:data_lhpk,no_lhpk'],
-                'tanggal_lhpk' => ['required', 'date'],
-                'kuantum_olah_kg' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
-                'ka1' => ['nullable', 'numeric', 'between:0,100'],
-                'ka2' => ['nullable', 'numeric', 'between:0,100'],
-                'ka3' => ['nullable', 'numeric', 'between:0,100'],
-                'broken_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
-                'menir_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
-                'katul_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
-            ];
-        $validated = $request->validate([
-            'makloon_user_id' => ['required', 'integer', 'exists:users,id'],
-            ...$roleFields,
-        ]);
+        $validated = $request->validate(['gudang_id' => ['required', 'integer', 'exists:gudang,id']]);
 
         return response()->json([
             'data' => new PengolahanGabahResource($this->stages->buat($request->user(), $validated)),
@@ -105,20 +93,14 @@ class PengolahanGabahController extends Controller
 
     public function hgl(Request $request, PengolahanGabah $pengolahanGabah)
     {
-        $validated = $request->validate([
-            'no_nota_timbang' => ['required', 'string', 'max:50'],
-            'tanggal_terima' => ['required', 'date'],
-            'hgl_kg' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
-            'jumlah_karung' => ['nullable', 'integer', 'min:0', 'max:4294967295'],
-            'keterangan' => ['nullable', 'string', 'max:5000'],
-        ]);
+        $validated = $request->validate($this->aturan($request, [...self::ATURAN_HGL, ...self::ATURAN_MAKLOON]));
 
-        return new PengolahanGabahResource($this->stages->kirimData($pengolahanGabah, $request->user(), 'hgl', $validated));
+        return new PengolahanGabahResource($this->simpanAtauKirim($request, $pengolahanGabah, 'hgl', $validated));
     }
 
     public function lhpk(Request $request, PengolahanGabah $pengolahanGabah)
     {
-        $validated = $request->validate([
+        $validated = $request->validate($this->aturan($request, [
             'no_lhpk' => ['required', 'string', 'max:50', Rule::unique('data_lhpk', 'no_lhpk')->ignore($pengolahanGabah->lhpk?->id)],
             'tanggal_lhpk' => ['required', 'date'],
             'kuantum_olah_kg' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
@@ -128,9 +110,39 @@ class PengolahanGabahController extends Controller
             'broken_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'menir_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'katul_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
-        ]);
+            ...self::ATURAN_MAKLOON,
+        ]));
 
-        return new PengolahanGabahResource($this->stages->kirimData($pengolahanGabah, $request->user(), 'lhpk', $validated));
+        return new PengolahanGabahResource($this->simpanAtauKirim($request, $pengolahanGabah, 'lhpk', $validated));
+    }
+
+    /**
+     * `aksi=draft` (Simpan draft): isian boleh belum lengkap -- aturan `required` dilonggarkan
+     * jadi `nullable`, tipe & batas nilai tetap diperiksa. Tanpa `aksi` = Kirim (wajib lengkap).
+     */
+    private function aturan(Request $request, array $rules): array
+    {
+        $request->validate(['aksi' => ['sometimes', Rule::in(['draft', 'kirim'])]]);
+        if ($request->input('aksi') !== 'draft') {
+            return $rules;
+        }
+
+        return array_map(fn (array $r) => array_map(fn ($x) => $x === 'required' ? 'nullable' : $x, $r), $rules);
+    }
+
+    private function simpanAtauKirim(Request $request, PengolahanGabah $pengolahan, string $jenis, array $data)
+    {
+        return $request->input('aksi') === 'draft'
+            ? $this->stages->simpanDraft($pengolahan, $request->user(), $jenis, $data)
+            : $this->stages->kirimData($pengolahan, $request->user(), $jenis, $data);
+    }
+
+    public function terima(Request $request, PengolahanGabah $pengolahanGabah)
+    {
+        // tanggal_out hanya dipakai (dan diwajibkan service) untuk Pengadaan.
+        $validated = $request->validate(['tanggal_out' => ['nullable', 'date']]);
+
+        return new PengolahanGabahResource($this->stages->terima($pengolahanGabah, $request->user(), $validated['tanggal_out'] ?? null));
     }
 
     public function tolak(Request $request, PengolahanGabah $pengolahanGabah)
@@ -153,10 +165,10 @@ class PengolahanGabahController extends Controller
             default => abort(403),
         };
         abort_unless($collection === $validated['jenis_foto'], 403);
-        $this->stages->assertGudangScope($pengolahanGabah, $request->user());
         abort_unless($pengolahanGabah->mo_id === null && $pengolahanGabah->locked_at === null, 422, 'Data tahap ini sudah terkunci.');
 
         $model = $collection === 'foto_nota_timbang' ? $pengolahanGabah->hgl : $pengolahanGabah->lhpk;
+        abort_unless($model === null || $model->locked_at === null, 422, 'Data tahap ini sudah diterima dan terkunci.');
         abort_unless($model !== null && (
             (int) $pengolahanGabah->created_by === (int) $request->user()->id
             || (int) $model->submitted_by === (int) $request->user()->id
