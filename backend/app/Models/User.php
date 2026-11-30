@@ -18,6 +18,7 @@ class User extends Authenticatable
         'password',
         'role_id',
         'nama_maklon',
+        'gudang_id',
         'kecamatan',
         'kabupaten',
         'is_active',
@@ -41,6 +42,11 @@ class User extends Authenticatable
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
+    }
+
+    public function gudang(): BelongsTo
+    {
+        return $this->belongsTo(Gudang::class);
     }
 
     /**

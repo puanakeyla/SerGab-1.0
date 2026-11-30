@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\MakloonOptionController;
 use App\Http\Controllers\Api\MonitoringController;
 use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PengadaanController;
+use App\Http\Controllers\Api\PengolahanGabahController;
 use App\Http\Controllers\Api\TransaksiController;
 use Illuminate\Support\Facades\Route;
 
@@ -33,6 +34,22 @@ Route::middleware(['auth:sanctum', 'user.aktif', 'idempotency'])->group(function
     Route::patch('/notifikasi/{notifikasi}/read', [NotifikasiController::class, 'markRead']);
 
     Route::get('/makloon-options', [MakloonOptionController::class, 'index']);
+
+    Route::middleware('role:gudang|ub_jastasma|operasi|pengadaan|admin')->group(function () {
+        Route::get('/gudang-options', [PengolahanGabahController::class, 'gudangOptions']);
+        Route::get('/pengolahan-gabah', [PengolahanGabahController::class, 'index']);
+        Route::get('/pengolahan-gabah/{pengolahanGabah}', [PengolahanGabahController::class, 'show']);
+    });
+    Route::post('/pengolahan-gabah', [PengolahanGabahController::class, 'store'])
+        ->middleware('role:gudang|ub_jastasma');
+    Route::patch('/pengolahan-gabah/{pengolahanGabah}/hgl', [PengolahanGabahController::class, 'hgl'])
+        ->middleware('role:gudang');
+    Route::patch('/pengolahan-gabah/{pengolahanGabah}/lhpk', [PengolahanGabahController::class, 'lhpk'])
+        ->middleware('role:ub_jastasma');
+    Route::post('/pengolahan-gabah/{pengolahanGabah}/foto', [PengolahanGabahController::class, 'foto'])
+        ->middleware(['role:gudang|ub_jastasma', 'throttle:40,1']);
+    Route::post('/pengolahan-gabah/{pengolahanGabah}/tolak', [PengolahanGabahController::class, 'tolak'])
+        ->middleware('role:gudang|ub_jastasma|operasi');
 
     // Angka ringkasan dashboard dihitung di database, bukan dari baris yang ter-fetch browser.
     Route::get('/dashboard/ringkasan', [DashboardController::class, 'ringkasan']);

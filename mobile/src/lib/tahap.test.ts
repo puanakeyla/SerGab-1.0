@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { aksiUntuk, fieldKosong, kePayload, URUTAN, type Transaksi } from './tahap.ts';
+import { bolehAkses, menuUntuk } from './peran.ts';
 
 const trx = (patch: Partial<Transaksi>): Transaksi => ({
   id_transaksi: '00001/11/2026/TJP',
@@ -69,4 +70,12 @@ test('payload form', () => {
     kuantum: 1500,
   });
   assert.equal(fieldKosong(ub, { ka1: '1', ka2: '1', ka3: '1', hampa: '1' }).map((x) => x.key).join(), 'butir_hijau');
+});
+
+test('menu alur Pengolahan Gabah hanya tersedia untuk role modul', () => {
+  for (const role of ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin']) {
+    assert.ok(menuUntuk(role).some((item) => item.href === '/pengolahan-gabah'));
+    assert.equal(bolehAkses(role, '/pengolahan-gabah'), true);
+  }
+  assert.equal(bolehAkses('makloon', '/pengolahan-gabah'), false);
 });

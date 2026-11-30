@@ -40,6 +40,9 @@ function Navigasi() {
         <Stack.Protected guard={bolehAkses(role, '/foto')}>
           <Stack.Screen name="foto" options={{ title: 'Foto Transaksi' }} />
         </Stack.Protected>
+        <Stack.Protected guard={bolehAkses(role, '/pengolahan-gabah')}>
+          <Stack.Screen name="pengolahan-gabah" options={{ title: 'Pengolahan Gabah' }} />
+        </Stack.Protected>
       </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" options={{ headerShown: false }} />

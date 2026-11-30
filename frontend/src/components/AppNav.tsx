@@ -13,6 +13,8 @@ const roleLabels: Record<string, string> = {
   pengadaan: 'Pengadaan',
   keuangan: 'Keuangan',
   makloon: 'Makloon',
+  gudang: 'Gudang',
+  operasi: 'Operasi',
 }
 
 // Top bar global untuk seluruh halaman terproteksi (per-role).

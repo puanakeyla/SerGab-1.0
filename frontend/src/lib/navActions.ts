@@ -15,6 +15,7 @@ export const AKSES_HALAMAN: Record<string, string[]> = {
   '/rekap': ['jemput_pangan', 'makloon', 'ub_jastasma', 'pengadaan', 'keuangan', 'admin'],
   '/admin/users': ['admin'],
   '/admin/audit-logs': ['admin'],
+  '/pengolahan-gabah': ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin'],
 }
 
 export function bolehAkses(role: string, path: string): boolean {
@@ -32,6 +33,7 @@ const MENU: NavAction[] = [
   { to: '/monitoring', label: 'Monitoring' },
   { to: '/rekap', label: 'Rekap Data' },
   { to: '/admin/audit-logs', label: 'Audit Log' },
+  { to: '/pengolahan-gabah', label: 'Pengolahan Gabah' },
 ]
 
 // Admin bisa membuka form buat transaksi lewat URL, tapi menunya sengaja tidak ditampilkan:

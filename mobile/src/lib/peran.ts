@@ -8,6 +8,8 @@ export const ROLE_LABEL: Record<string, string> = {
   ub_jastasma: 'UB Jastasma',
   pengadaan: 'Pengadaan',
   keuangan: 'Keuangan',
+  gudang: 'Gudang',
+  operasi: 'Operasi',
 };
 
 export const labelRole = (role: string) => ROLE_LABEL[role] ?? role.replace(/_/g, ' ');
@@ -31,7 +33,7 @@ export const KERJAAN_LABEL: Record<KerjaanId, string> = {
   ditolak: 'Perlu diperbaiki',
 };
 
-export type MenuItem = { href: '/transaksi' | '/foto'; label: string; keterangan: string; roles: string[] };
+export type MenuItem = { href: '/transaksi' | '/foto' | '/pengolahan-gabah'; label: string; keterangan: string; roles: string[] };
 
 /** Menu mobile per role. Fitur back-office (Kelola User, Audit Log, Rekap) tetap di web. */
 export const MENU: MenuItem[] = [
@@ -48,6 +50,12 @@ export const MENU: MenuItem[] = [
     keterangan: 'Potret dokumen, unggah otomatis saat online',
     // Role yang mengunggah foto transaksi (POST /transaksi/{id}/foto).
     roles: ['jemput_pangan', 'makloon', 'ub_jastasma', 'admin'],
+  },
+  {
+    href: '/pengolahan-gabah',
+    label: 'Pengolahan Gabah',
+    keterangan: 'Validasi alur Gudang dan UB Jastasma',
+    roles: ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin'],
   },
 ];
 

@@ -15,6 +15,7 @@ import AdminUsersPage from './pages/AdminUsersPage'
 import MonitoringPage from './pages/MonitoringPage'
 import RekapTransaksiPage from './pages/RekapTransaksiPage'
 import AdminAuditLogPage from './pages/AdminAuditLogPage'
+import PengolahanGabahPage from './pages/PengolahanGabahPage'
 import { bolehAkses } from './lib/navActions'
 
 const queryClient = new QueryClient()
@@ -27,6 +28,7 @@ const HALAMAN_BERPERAN: Record<string, React.ReactNode> = {
   '/keuangan': <KeuanganPage />,
   '/admin/users': <AdminUsersPage />,
   '/admin/audit-logs': <AdminAuditLogPage />,
+  '/pengolahan-gabah': <PengolahanGabahPage />,
   '/monitoring': <MonitoringPage />,
   '/rekap': <RekapTransaksiPage />,
 }
