@@ -159,7 +159,7 @@ class PoLifecycleTest extends TestCase
         $this->assertContains($transaksiBelumIds[0], $ids);
     }
 
-    public function test_transaksi_selesai_tidak_muncul_di_daftar_tindakan_keuangan(): void
+    public function test_transaksi_selesai_tetap_di_daftar_keuangan_sampai_dibayar(): void
     {
         [$poSelesai, $transaksiSelesaiIds] = $this->buatPoDikirimKeKeuangan(1);
         [$poMenunggu, $transaksiMenungguIds] = $this->buatPoDikirimKeKeuangan(1);
@@ -171,16 +171,18 @@ class PoLifecycleTest extends TestCase
         $this->assertSame('selesai', Transaksi::find($transaksiSelesaiIds[0])->status_keseluruhan);
         $this->assertSame('berjalan', Transaksi::find($transaksiMenungguIds[0])->status_keseluruhan);
 
+        // Pembayaran hanya bisa setelah PO lengkap, jadi yang selesai tapi belum dibayar
+        // tetap pekerjaan Keuangan.
         Sanctum::actingAs($this->keuangan);
+        $ids = collect($this->getJson('/api/transaksi')->assertOk()->json('data'))->pluck('id_transaksi')->all();
+        $this->assertContains($transaksiSelesaiIds[0], $ids);
+        $this->assertContains($transaksiMenungguIds[0], $ids);
 
-        $response = $this->getJson('/api/transaksi');
-
-        $response->assertOk();
-        $ids = collect($response->json('data'))->pluck('id_transaksi')->all();
-
+        // Setelah dibayar, keluar dari antrean.
+        $this->bayarPo($poSelesai, '2026-07-12');
+        $ids = collect($this->getJson('/api/transaksi')->assertOk()->json('data'))->pluck('id_transaksi')->all();
         $this->assertNotContains($transaksiSelesaiIds[0], $ids);
         $this->assertContains($transaksiMenungguIds[0], $ids);
-        $this->assertSame('keuangan', $poMenunggu->fresh()->poDetail()->first()->transaksi->current_stage);
     }
 
     /**

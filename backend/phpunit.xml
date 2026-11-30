@@ -11,6 +11,18 @@
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
+        <testsuite name="PB01-Autentikasi-Dasbor">
+            <file>tests/Feature/Auth/AuthTest.php</file>
+            <directory>tests/Feature/Dashboard</directory>
+        </testsuite>
+        <testsuite name="PB18-AksesPeran-ValidasiStatus">
+            <file>tests/Feature/Auth/AksesPeranTest.php</file>
+            <directory>tests/Feature/PengolahanGabah</directory>
+            <file>tests/Feature/Pengadaan/PoLifecycleTest.php</file>
+            <file>tests/Feature/Transaksi/AksesEditRekapTest.php</file>
+            <file>tests/Feature/Transaksi/RekapTerkunciTest.php</file>
+            <file>tests/Feature/Transaksi/RiwayatPenolakanTest.php</file>
+        </testsuite>
     </testsuites>
     <source>
         <include>
