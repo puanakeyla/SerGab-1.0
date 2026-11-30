@@ -303,7 +303,7 @@ function poStageData(po: PoItem | null, stageId: string): StageData | null {
 export default function TransaksiDetailPage() {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
-  const { user } = useAuth()
+  const { user, boleh } = useAuth()
   const queryClient = useQueryClient()
   const [catatan, setCatatan] = useState('')
   const [expandedStages, setExpandedStages] = useState<Set<string>>(new Set())
@@ -616,8 +616,8 @@ export default function TransaksiDetailPage() {
   // berjalan paralel dengan pembayaran; kalau digantungkan ke current_stage, form Sergab hilang
   // tepat setelah PO dikirim dan tidak akan pernah bisa ditutup.
   const po = transaksi.data_pengadaan
-  const isPengadaanRole = role === 'pengadaan' || role === 'admin'
-  const isKeuanganRole = role === 'keuangan' || role === 'admin'
+  const isPengadaanRole = boleh('po.kelola')
+  const isKeuanganRole = boleh('po.bayar')
   const poRejected = !!po && po.review_status === 'ditolak'
   const poAllInFilled = !!po && po.po_detail.length > 0 && po.po_detail.every((detail) => !!detail.no_in)
   // PO masih punya pekerjaan Pengadaan selama belum ditutup ('lengkap') atau dibatalkan.

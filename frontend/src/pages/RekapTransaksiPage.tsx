@@ -474,7 +474,7 @@ function payloadDariForm(row: RekapTransaksi, form: RekapEditForm) {
 }
 
 export default function RekapTransaksiPage() {
-  const { user } = useAuth()
+  const { user, boleh } = useAuth()
   const role = user?.role.nama_role ?? ''
   const queryClient = useQueryClient()
   const { data, isLoading, isError, error } = useRekapTransaksi()
@@ -558,7 +558,7 @@ export default function RekapTransaksiPage() {
           Edit
         </button>
       )}
-      {role === 'admin' && (
+      {boleh('transaksi.hapus') && (
         <>
           <button
             type="button"
@@ -816,6 +816,7 @@ function RekapEditModal({ row, form, role, makloonOptions, isSaving, onChange, o
 
 function DokumenAdminPanel({ row, role }: { row: RekapTransaksi; role: string }) {
   const [busyKey, setBusyKey] = useState<string | null>(null)
+  const { boleh } = useAuth()
   const isAdmin = role === 'admin'
   const semuaField = [
     ...(row.skema === 'TJP' ? DOKUMEN_TJP : DOKUMEN_MPP),
@@ -900,8 +901,8 @@ function DokumenAdminPanel({ row, role }: { row: RekapTransaksi; role: string })
                 {busyKey === `upload:${field.key}` ? 'Mengunggah...' : 'Ganti'}
                 <input type="file" accept="image/jpeg,image/png" className="hidden" disabled={busyKey === `upload:${field.key}`} onChange={(event) => gantiDokumen(field, event.target.files?.[0] ?? null)} />
               </label>
-              {/* Hapus foto tetap admin-only (route DELETE-nya juga role:admin). */}
-              <button type="button" hidden={!isAdmin} className="btn btn-ghost border border-danger/20 bg-danger-bg px-3 py-1.5 text-xs text-danger" disabled={busyKey === `delete:${field.key}`} onClick={() => hapusDokumen(field)}>
+              {/* Hapus foto: tombol dari akses backend (route DELETE-nya role:admin). */}
+              <button type="button" hidden={!boleh('foto.hapus')} className="btn btn-ghost border border-danger/20 bg-danger-bg px-3 py-1.5 text-xs text-danger" disabled={busyKey === `delete:${field.key}`} onClick={() => hapusDokumen(field)}>
                 {busyKey === `delete:${field.key}` ? 'Menghapus...' : 'Hapus'}
               </button>
             </div>
