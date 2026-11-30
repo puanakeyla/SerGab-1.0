@@ -3,6 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import api from '../lib/api'
 
 type Role = { id: number; nama_role: string }
+/**
+ * Menu & tombol sesuai peran, dihitung backend (App\Support\AksesPeran) dan ikut di /api/me.
+ * Hanya penentu tampilan -- server tetap menolak aksi yang tidak berhak.
+ */
+export type Akses = {
+  web: { halaman: string[]; menu: { path: string; label: string }[] }
+  aksi: string[]
+}
 type User = {
   id: number
   username: string
@@ -13,6 +21,7 @@ type User = {
   /** Diisi admin lewat Kelola User saat user perlu memperbaiki datanya yang sudah terkunci. */
   akses_edit_dibuka_at: string | null
   role: Role
+  akses: Akses
 }
 
 type AuthContextValue = {
@@ -20,6 +29,9 @@ type AuthContextValue = {
   isLoading: boolean
   login: (username: string, password: string) => Promise<void>
   logout: () => Promise<void>
+  /** Tombol berperan, mis. boleh('foto.hapus'). Kuncinya: AksesPeran::AKSI di backend. */
+  boleh: (aksi: string) => boolean
+  bolehHalaman: (path: string) => boolean
 }
 
 const AuthContext = createContext<AuthContextValue | null>(null)
@@ -47,8 +59,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     queryClient.setQueryData(['me'], undefined)
   }
 
+  const boleh = (aksi: string) => !!user?.akses.aksi.includes(aksi)
+  const bolehHalaman = (path: string) => !!user?.akses.web.halaman.includes(path)
+
   return (
-    <AuthContext.Provider value={{ user, isLoading, login, logout }}>
+    <AuthContext.Provider value={{ user, isLoading, login, logout, boleh, bolehHalaman }}>
       {children}
     </AuthContext.Provider>
   )

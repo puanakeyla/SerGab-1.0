@@ -16,11 +16,10 @@ import MonitoringPage from './pages/MonitoringPage'
 import RekapTransaksiPage from './pages/RekapTransaksiPage'
 import AdminAuditLogPage from './pages/AdminAuditLogPage'
 import PengolahanGabahPage from './pages/PengolahanGabahPage'
-import { bolehAkses } from './lib/navActions'
 
 const queryClient = new QueryClient()
 
-// Halaman yang aksesnya dibatasi per role; daftar role-nya di AKSES_HALAMAN (lib/navActions).
+// Halaman yang aksesnya dibatasi per role; daftar role-nya dari backend (user.akses.web.halaman).
 const HALAMAN_BERPERAN: Record<string, React.ReactNode> = {
   '/transaksi/baru': <TransaksiJemputPanganPage />,
   '/transaksi/baru-mpp': <TransaksiMakloonBaruPage />,
@@ -44,8 +43,8 @@ function ProtectedRoute({ children }: { children: React.ReactNode }) {
 
 /** Role tanpa akses dikembalikan ke dashboard, bukan dibiarkan melihat halaman yang lalu 403. */
 function RoleRoute({ path, element }: { path: string; element: React.ReactNode }) {
-  const { user } = useAuth()
-  if (user && !bolehAkses(user.role.nama_role, path)) return <Navigate to="/dashboard" replace />
+  const { user, bolehHalaman } = useAuth()
+  if (user && !bolehHalaman(path)) return <Navigate to="/dashboard" replace />
   return <>{element}</>
 }
 

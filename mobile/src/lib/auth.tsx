@@ -2,12 +2,14 @@ import * as SecureStore from 'expo-secure-store';
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { Platform } from 'react-native';
 import { api, setOnUnauthorized, setToken } from './api';
+import type { Akses } from './peran';
 
 export type User = {
   id: number;
   username: string;
   nama_maklon: string | null;
   role: { nama_role: string };
+  akses: Akses;
 };
 
 type Auth = {

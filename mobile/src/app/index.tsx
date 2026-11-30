@@ -1,9 +1,9 @@
-import { Link, router } from 'expo-router';
+import { Link, router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { api, pesanKegagalan } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
-import { bolehAkses, KERJAAN_LABEL, KERJAAN_URUT, labelRole, menuUntuk, type KerjaanId } from '@/lib/peran';
+import { boleh, bolehHalaman, KERJAAN_LABEL, KERJAAN_URUT, labelRole, type KerjaanId } from '@/lib/peran';
 import { useApi } from '@/lib/useApi';
 import { warna } from '@/theme';
 
@@ -22,7 +22,7 @@ export default function Dasbor() {
   const { data, error, loading, muatUlang } = useApi<Ringkasan>('/dashboard/ringkasan');
   const antrean = data?.data.antrean;
   const rekap = data?.data.rekap;
-  const punyaAntrean = bolehAkses(role, '/transaksi');
+  const punyaAntrean = bolehHalaman(user, '/transaksi');
   const [membuat, setMembuat] = useState(false);
 
   // Skema ditentukan server dari role pembuat (panduan 3.1), tanpa pilihan di UI.
@@ -87,7 +87,7 @@ export default function Dasbor() {
         </>
       )}
 
-      {SKEMA_BARU[role] && (
+      {boleh(user, 'transaksi.buat') && SKEMA_BARU[role] && (
         <Pressable style={[s.menu, s.buat, membuat && { opacity: 0.6 }]} disabled={membuat} onPress={buatTransaksi} accessibilityRole="button">
           <Text style={[s.menuLabel, { color: '#fff' }]}>{membuat ? 'Membuat...' : `+ Buat Transaksi ${SKEMA_BARU[role]}`}</Text>
           <Text style={{ color: '#ffffffcc', fontSize: 13 }}>Nomor transaksi dibuat otomatis oleh sistem</Text>
@@ -95,8 +95,9 @@ export default function Dasbor() {
       )}
 
       <Text style={s.judul}>Menu</Text>
-      {menuUntuk(role).map((m) => (
-        <Link key={m.href} href={m.href} asChild>
+      {/* Menu dikirim backend sesuai peran (App\Support\AksesPeran). */}
+      {user!.akses.mobile.menu.map((m) => (
+        <Link key={m.path} href={m.path as Href} asChild>
           <Pressable style={s.menu} accessibilityRole="button">
             <Text style={s.menuLabel}>{m.label}</Text>
             <Text style={s.redup}>{m.keterangan}</Text>

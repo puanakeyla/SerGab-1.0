@@ -1,6 +1,5 @@
 import { Link, NavLink } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { buildActions } from '../lib/navActions'
 import { namaTampilan } from '../lib/namaUser'
 import NotificationBell from './NotificationBell'
 import logoSergab from '../assets/logo-sergab.svg'
@@ -22,7 +21,8 @@ const roleLabels: Record<string, string> = {
 export default function AppNav() {
   const { user, logout } = useAuth()
   const roleLabel = user ? (roleLabels[user.role.nama_role] ?? user.role.nama_role.replaceAll('_', ' ')) : ''
-  const actions = user ? buildActions(user.role.nama_role) : []
+  // Menu dikirim backend sesuai peran (App\Support\AksesPeran).
+  const actions = user?.akses.web.menu ?? []
 
   return (
     <header className="sticky top-0 z-30 border-b border-white/10 bg-primary-dark/90 backdrop-blur-md">
@@ -35,8 +35,8 @@ export default function AppNav() {
           <div className="hidden min-w-0 flex-1 items-center gap-1.5 overflow-x-auto pl-8 xl:pl-12 lg:flex">
             {actions.map((action) => (
               <NavLink
-                key={action.to}
-                to={action.to}
+                key={action.path}
+                to={action.path}
                 className={({ isActive }) =>
                   'inline-flex h-8 shrink-0 items-center rounded-md px-3 text-[0.72rem] font-bold leading-none transition-colors ' +
                   (isActive
@@ -76,8 +76,8 @@ export default function AppNav() {
           <div className="mx-auto flex max-w-7xl gap-2 overflow-x-auto">
             {actions.map((action) => (
               <NavLink
-                key={action.to}
-                to={action.to}
+                key={action.path}
+                to={action.path}
                 className={({ isActive }) =>
                   'inline-flex h-8 shrink-0 items-center rounded-md px-3 text-xs font-bold ' +
                   (isActive ? 'bg-accent text-primary-dark' : 'border border-white/10 bg-white/[0.04] text-white/75')

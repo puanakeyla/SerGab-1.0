@@ -1,5 +1,4 @@
-// Padanan frontend/src/lib/navActions.ts + label dari AppNav & lib/kerjaanTransaksi.ts.
-// Server tetap penentu akhir (middleware `role:` di backend/routes/api.php).
+// Label dari AppNav & lib/kerjaanTransaksi.ts di web. Server tetap penentu akhir (middleware `role:`).
 
 export const ROLE_LABEL: Record<string, string> = {
   admin: 'Administrator',

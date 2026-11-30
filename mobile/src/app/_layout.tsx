@@ -3,14 +3,13 @@ import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { useUnggahOtomatis } from '@/lib/foto';
-import { bolehAkses } from '@/lib/peran';
+import { boleh, bolehHalaman } from '@/lib/peran';
 import { warna } from '@/theme';
 
 function Navigasi() {
   const { user, loading } = useAuth();
-  const role = user?.role.nama_role;
   // Hanya role pengunggah foto yang menjalankan antrean unggah.
-  useUnggahOtomatis(user && bolehAkses(role, '/foto') ? user.id : null);
+  useUnggahOtomatis(user && boleh(user, 'foto.unggah') ? user.id : null);
 
   if (loading) {
     return (
@@ -33,11 +32,11 @@ function Navigasi() {
         <Stack.Screen name="index" options={{ title: 'SerGab Lampung' }} />
         {/* Detail terbuka untuk semua role yang login; server menyaring transaksi yang boleh dilihat. */}
         <Stack.Screen name="detail" options={{ title: 'Transaksi' }} />
-        {/* Layar per role: tabel aksesnya di lib/peran.ts (dipakai juga oleh menu dasbor). */}
-        <Stack.Protected guard={bolehAkses(role, '/transaksi')}>
+        {/* Layar per role: daftarnya dari backend (user.akses), sama dengan menu dasbor. */}
+        <Stack.Protected guard={bolehHalaman(user, '/transaksi')}>
           <Stack.Screen name="transaksi" options={{ title: 'Antrean Transaksi' }} />
         </Stack.Protected>
-        <Stack.Protected guard={bolehAkses(role, '/foto')}>
+        <Stack.Protected guard={bolehHalaman(user, '/foto')}>
           <Stack.Screen name="foto" options={{ title: 'Foto Transaksi' }} />
         </Stack.Protected>
         <Stack.Protected guard={bolehAkses(role, '/pengolahan-gabah')}>

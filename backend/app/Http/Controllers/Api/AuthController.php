@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\AksesPeran;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
@@ -31,7 +32,7 @@ class AuthController extends Controller
 
         if ($deviceName) {
             return response()->json([
-                'user' => $user->load('role'),
+                'user' => $this->payloadUser($user),
                 'token' => $user->createToken($deviceName)->plainTextToken,
             ]);
         }
@@ -43,7 +44,7 @@ class AuthController extends Controller
         }
 
         return response()->json([
-            'user' => $user->load('role'),
+            'user' => $this->payloadUser($user),
         ]);
     }
 
@@ -69,7 +70,15 @@ class AuthController extends Controller
     public function me(Request $request)
     {
         return response()->json([
-            'user' => $request->user()->load('role'),
+            'user' => $this->payloadUser($request->user()),
         ]);
+    }
+
+    /** User + menu & tombol sesuai perannya (App\Support\AksesPeran), dipakai web dan mobile. */
+    private function payloadUser(User $user): array
+    {
+        $user->load('role');
+
+        return [...$user->toArray(), 'akses' => AksesPeran::untuk($user->role?->nama_role)];
     }
 }
