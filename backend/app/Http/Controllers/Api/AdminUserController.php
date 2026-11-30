@@ -18,7 +18,7 @@ class AdminUserController extends Controller
 
     public function index(Request $request)
     {
-        $users = User::with(['role', 'gudang'])
+        $users = User::with('role')
             ->where('is_active', true)
             ->orderBy('username')
             ->paginate($request->integer('per_page', 20));
@@ -118,9 +118,8 @@ class AdminUserController extends Controller
     {
         $validated = $this->validateUser($request);
         $validated = $this->normalizeMakloonName($validated);
-        $validated = $this->normalizeGudangAssignment($validated);
 
-        $user = User::create($validated)->load(['role', 'gudang']);
+        $user = User::create($validated)->load('role');
 
         $this->auditLog->log($request->user(), 'admin_user_create', null, [
             'target_user_id' => $user->id,
@@ -133,31 +132,30 @@ class AdminUserController extends Controller
 
     public function show(User $user)
     {
-        return response()->json(['data' => new AdminUserResource($user->load(['role', 'gudang']))]);
+        return response()->json(['data' => new AdminUserResource($user->load('role'))]);
     }
 
     public function update(Request $request, User $user)
     {
         $validated = $this->validateUser($request, $user);
         $validated = $this->normalizeMakloonName($validated, $user);
-        $validated = $this->normalizeGudangAssignment($validated, $user);
 
         if (! array_key_exists('password', $validated)) {
             unset($validated['password']);
         }
 
-        $before = $user->only(['username', 'role_id', 'nama_maklon', 'gudang_id', 'kecamatan', 'kabupaten', 'is_active']);
+        $before = $user->only(['username', 'role_id', 'nama_maklon', 'kecamatan', 'kabupaten', 'is_active']);
 
         $user->update($validated);
 
         $this->auditLog->log($request->user(), 'admin_user_update', null, [
             'target_user_id' => $user->id,
             'before' => $before,
-            'after' => $user->fresh()->only(['username', 'role_id', 'nama_maklon', 'gudang_id', 'kecamatan', 'kabupaten', 'is_active']),
+            'after' => $user->fresh()->only(['username', 'role_id', 'nama_maklon', 'kecamatan', 'kabupaten', 'is_active']),
             'password_changed' => array_key_exists('password', $validated),
         ]);
 
-        return response()->json(['data' => new AdminUserResource($user->fresh(['role', 'gudang']))]);
+        return response()->json(['data' => new AdminUserResource($user->fresh('role'))]);
     }
 
     public function resetPassword(Request $request, User $user)
@@ -239,16 +237,7 @@ class AdminUserController extends Controller
     {
         $roleId = $request->integer('role_id', $user?->role_id ?? 0);
         $makloonRoleId = Role::where('nama_role', 'makloon')->value('id');
-        $gudangRoleId = Role::where('nama_role', 'gudang')->value('id');
         $namaMaklonRules = ['nullable', 'string', 'max:150'];
-        $activeGudangRule = Rule::exists('gudang', 'id')->where('is_active', true);
-        $gudangRules = $roleId === (int) $gudangRoleId
-            ? [
-                $user && ! $request->has('gudang_id') ? 'sometimes' : 'required',
-                'integer',
-                $activeGudangRule,
-            ]
-            : ['nullable', 'integer', $activeGudangRule];
 
         if ($roleId === $makloonRoleId && ($user === null || $request->has('role_id') || $request->has('nama_maklon'))) {
             array_unshift($namaMaklonRules, 'required');
@@ -264,7 +253,6 @@ class AdminUserController extends Controller
             'password' => [$user ? 'sometimes' : 'required', 'string', 'min:8', 'confirmed'],
             'role_id' => [$user ? 'sometimes' : 'required', 'integer', Rule::exists('roles', 'id')],
             'nama_maklon' => $namaMaklonRules,
-            'gudang_id' => $gudangRules,
             'kecamatan' => ['nullable', 'string', 'max:100'],
             'kabupaten' => ['nullable', 'string', 'max:100'],
             'is_active' => ['sometimes', 'boolean'],
@@ -282,18 +270,6 @@ class AdminUserController extends Controller
 
         if ($roleId !== $makloonRoleId) {
             $validated['nama_maklon'] = null;
-        }
-
-        return $validated;
-    }
-
-    private function normalizeGudangAssignment(array $validated, ?User $user = null): array
-    {
-        $roleId = isset($validated['role_id']) ? (int) $validated['role_id'] : $user?->role_id;
-        $gudangRoleId = Role::where('nama_role', 'gudang')->value('id');
-
-        if ($roleId !== (int) $gudangRoleId) {
-            $validated['gudang_id'] = null;
         }
 
         return $validated;

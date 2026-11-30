@@ -16,6 +16,8 @@ import MonitoringPage from './pages/MonitoringPage'
 import RekapTransaksiPage from './pages/RekapTransaksiPage'
 import AdminAuditLogPage from './pages/AdminAuditLogPage'
 import PengolahanGabahPage from './pages/PengolahanGabahPage'
+import PengolahanGabahDetailPage from './pages/PengolahanGabahDetailPage'
+import AdminGudangPage from './pages/AdminGudangPage'
 
 const queryClient = new QueryClient()
 
@@ -27,6 +29,7 @@ const HALAMAN_BERPERAN: Record<string, React.ReactNode> = {
   '/keuangan': <KeuanganPage />,
   '/admin/users': <AdminUsersPage />,
   '/admin/audit-logs': <AdminAuditLogPage />,
+  '/admin/gudang': <AdminGudangPage />,
   '/pengolahan-gabah': <PengolahanGabahPage />,
   '/monitoring': <MonitoringPage />,
   '/rekap': <RekapTransaksiPage />,
@@ -67,6 +70,7 @@ export function AppRoutes() {
       >
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/transaksi/:id" element={<TransaksiDetailPage />} />
+        <Route path="/pengolahan-gabah/:id" element={<PengolahanGabahDetailPage />} />
         <Route path="/transaksi/:id/ub-jastasma" element={<RedirectToTransaksiDetail />} />
         <Route path="/transaksi/:id/makloon" element={<RedirectToTransaksiDetail />} />
         {Object.entries(HALAMAN_BERPERAN).map(([path, element]) => (

@@ -64,7 +64,7 @@ async function kompresGambarBrowser(file: File, kualitas: number): Promise<File>
  * Kalau kompresi gagal (format tak terduga dll), fallback ke file asli -- server tetap
  * memvalidasi mime & batas 5MB, jadi tetap aman.
  */
-async function kompresFoto(file: File): Promise<File> {
+export async function kompresFoto(file: File): Promise<File> {
   if (!file.type.startsWith('image/')) return file
 
   const target = OPSI_KOMPRESI.maxSizeMB * 1024 * 1024

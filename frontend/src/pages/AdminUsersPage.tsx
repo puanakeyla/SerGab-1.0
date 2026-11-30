@@ -4,7 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import api from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
-import { useAdminGudangOptions, useAdminRoles, useAdminUsers, type AdminUser } from '../hooks/useAdminUsers'
+import { useAdminRoles, useAdminUsers, type AdminUser } from '../hooks/useAdminUsers'
 import { Skeleton } from '../components/Skeleton'
 import FormHero from '../components/FormHero'
 
@@ -13,7 +13,6 @@ type UserForm = {
   password: string
   password_confirmation: string
   role_id: string
-  gudang_id: string
   nama_maklon: string
   kecamatan: string
   kabupaten: string
@@ -32,7 +31,6 @@ const emptyForm: UserForm = {
   password: '',
   password_confirmation: '',
   role_id: '',
-  gudang_id: '',
   nama_maklon: '',
   kecamatan: '',
   kabupaten: '',
@@ -51,8 +49,6 @@ export default function AdminUsersPage() {
   const [page, setPage] = useState(1)
   const { data: usersResult, isLoading: loadingUsers } = useAdminUsers(page)
   const { data: roles, isLoading: loadingRoles } = useAdminRoles()
-  const gudangOptionsQuery = useAdminGudangOptions()
-  const gudangOptions = gudangOptionsQuery.data ?? []
   const queryClient = useQueryClient()
   const users = usersResult?.items ?? []
   const meta = usersResult?.meta
@@ -68,14 +64,12 @@ export default function AdminUsersPage() {
     [form.role_id, roles],
   )
   const isMakloon = selectedRole?.nama_role === 'makloon'
-  const isGudang = selectedRole?.nama_role === 'gudang'
 
   const saveMutation = useMutation({
     mutationFn: () => {
       const payload = {
         username: form.username,
         role_id: Number(form.role_id),
-        gudang_id: isGudang ? Number(form.gudang_id) : null,
         nama_maklon: isMakloon ? form.nama_maklon : null,
         kecamatan: form.kecamatan || null,
         kabupaten: form.kabupaten || null,
@@ -154,7 +148,6 @@ export default function AdminUsersPage() {
       password: '',
       password_confirmation: '',
       role_id: String(target.role_id),
-      gudang_id: target.gudang_id ? String(target.gudang_id) : '',
       nama_maklon: target.nama_maklon ?? '',
       kecamatan: target.kecamatan ?? '',
       kabupaten: target.kabupaten ?? '',
@@ -236,31 +229,6 @@ export default function AdminUsersPage() {
               </label>
             )}
 
-            {isGudang && (
-              <label className="block @md:col-span-2">
-                <span className="label">Gudang Penugasan</span>
-                <select
-                  required
-                  className="input"
-                  value={form.gudang_id}
-                  onChange={(event) => setForm((prev) => ({ ...prev, gudang_id: event.target.value }))}
-                >
-                  <option value="">Pilih Gudang</option>
-                  {gudangOptions.map((gudang) => (
-                    <option key={gudang.id} value={gudang.id}>
-                      {gudang.kode_gudang} · {gudang.nama_gudang}
-                    </option>
-                  ))}
-                </select>
-                {gudangOptionsQuery.isError && (
-                  <span className="mt-1 block text-xs text-danger">{errorMessage(gudangOptionsQuery.error)}</span>
-                )}
-                {!gudangOptionsQuery.isLoading && !gudangOptionsQuery.isError && gudangOptions.length === 0 && (
-                  <span className="mt-1 block text-xs text-danger">Belum ada gudang aktif untuk ditugaskan.</span>
-                )}
-              </label>
-            )}
-
             <label className="block">
               <span className="label">Kecamatan</span>
               <input
@@ -317,12 +285,7 @@ export default function AdminUsersPage() {
             <div className="flex items-center gap-3 @md:col-span-2">
               <button
                 type="submit"
-                disabled={
-                  saveMutation.isPending ||
-                  loadingRoles ||
-                  (isGudang &&
-                    (gudangOptionsQuery.isLoading || gudangOptionsQuery.isError || gudangOptions.length === 0))
-                }
+                disabled={saveMutation.isPending || loadingRoles}
                 className="btn btn-primary"
               >
                 {saveMutation.isPending ? 'Menyimpan...' : editing ? 'Simpan Perubahan' : 'Tambah User'}
@@ -416,7 +379,7 @@ export default function AdminUsersPage() {
                 <tr>
                   <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Username</th>
                   <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Role</th>
-                  <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Mitra/Gudang</th>
+                  <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Mitra</th>
                   <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Status</th>
                   <th className="px-5 py-3 text-center text-xs font-bold uppercase tracking-wide">Aksi</th>
                 </tr>
@@ -444,7 +407,7 @@ export default function AdminUsersPage() {
                   <tr key={target.id} className={aksesTerbuka ? 'bg-danger-bg/60' : 'transition-colors hover:bg-surface'}>
                     <td className="px-5 py-3 font-semibold text-primary-dark">{target.username}</td>
                     <td className="px-5 py-3 capitalize text-gray-600">{target.role.nama_role.replaceAll('_', ' ')}</td>
-                    <td className="px-5 py-3 text-gray-600">{target.nama_maklon ?? target.gudang?.nama_gudang ?? '-'}</td>
+                    <td className="px-5 py-3 text-gray-600">{target.nama_maklon ?? '-'}</td>
                     <td className="px-5 py-3">
                       <span
                         className={

@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\AdminGudangController;
 use App\Http\Controllers\Api\AdminUserController;
 use App\Http\Controllers\Api\AuditLogController;
 use App\Http\Controllers\Api\AuthController;
@@ -48,8 +49,10 @@ Route::middleware(['auth:sanctum', 'user.aktif', 'idempotency'])->group(function
         ->middleware('role:ub_jastasma');
     Route::post('/pengolahan-gabah/{pengolahanGabah}/foto', [PengolahanGabahController::class, 'foto'])
         ->middleware(['role:gudang|ub_jastasma', 'throttle:40,1']);
+    Route::post('/pengolahan-gabah/{pengolahanGabah}/terima', [PengolahanGabahController::class, 'terima'])
+        ->middleware('role:gudang|ub_jastasma|operasi|pengadaan');
     Route::post('/pengolahan-gabah/{pengolahanGabah}/tolak', [PengolahanGabahController::class, 'tolak'])
-        ->middleware('role:gudang|ub_jastasma|operasi');
+        ->middleware('role:gudang|ub_jastasma|operasi|pengadaan');
 
     // Angka ringkasan dashboard dihitung di database, bukan dari baris yang ter-fetch browser.
     Route::get('/dashboard/ringkasan', [DashboardController::class, 'ringkasan']);
@@ -69,6 +72,8 @@ Route::middleware(['auth:sanctum', 'user.aktif', 'idempotency'])->group(function
         Route::patch('/users/{user}/deactivate', [AdminUserController::class, 'deactivate']);
         Route::patch('/users/{user}/akses-edit', [AdminUserController::class, 'aksesEdit']);
         Route::apiResource('users', AdminUserController::class);
+        // Master Gudang. Tanpa hapus: gudang dipakai data pengolahan, jadi dinonaktifkan saja.
+        Route::apiResource('gudang', AdminGudangController::class)->only(['index', 'store', 'update']);
     });
 
     Route::get('/transaksi', [TransaksiController::class, 'index']);
