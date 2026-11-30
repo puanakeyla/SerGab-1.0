@@ -72,8 +72,8 @@ Route::middleware(['auth:sanctum', 'user.aktif', 'idempotency'])->group(function
         Route::patch('/users/{user}/deactivate', [AdminUserController::class, 'deactivate']);
         Route::patch('/users/{user}/akses-edit', [AdminUserController::class, 'aksesEdit']);
         Route::apiResource('users', AdminUserController::class);
-        // Master Gudang. Tanpa hapus: gudang dipakai data pengolahan, jadi dinonaktifkan saja.
-        Route::apiResource('gudang', AdminGudangController::class)->only(['index', 'store', 'update']);
+        // Master Gudang. Hapus hanya untuk gudang yang belum dipakai; selebihnya dinonaktifkan.
+        Route::apiResource('gudang', AdminGudangController::class);
     });
 
     Route::get('/transaksi', [TransaksiController::class, 'index']);

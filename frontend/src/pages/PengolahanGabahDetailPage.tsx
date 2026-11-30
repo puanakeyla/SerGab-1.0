@@ -72,14 +72,16 @@ export default function PengolahanGabahDetailPage() {
   })
   // Simpan draft & Kirim sama dengan TJP/MPP dan mobile: draft disimpan di server, jadi bisa
   // dilanjutkan dari perangkat mana pun. Draft dulu baru foto (foto butuh baris data tahap);
-  // saat Kirim, foto diunggah setelah data terkirim.
+  // saat Kirim, foto wajib sudah ada di server, jadi urutannya draft → foto → kirim.
   const kirim = useMutation({
     mutationFn: async ({ jenis, values, aksi }: { jenis: 'hgl' | 'lhpk'; values: FormFields; aksi: 'draft' | 'kirim' }) => {
       const { makloon_user_id: _makloon, ...mentah } = values
       const isi = aksi === 'draft' ? kosongJadiNull(mentah) : jenis === 'hgl' ? bodyHgl(mentah) : bodyLhpk(mentah)
-      const body = { ...isi, ...(isiTahapPertama && values.makloon_user_id ? { makloon_user_id: Number(values.makloon_user_id) } : {}), ...(aksi === 'draft' ? { aksi } : {}) }
-      await api.patch(`/api/pengolahan-gabah/${id}/${jenis}`, body)
+      const body = { ...isi, ...(isiTahapPertama && values.makloon_user_id ? { makloon_user_id: Number(values.makloon_user_id) } : {}) }
+      const url = `/api/pengolahan-gabah/${id}/${jenis}`
+      if (aksi === 'draft' || file) await api.patch(url, { ...body, aksi: 'draft' })
       if (file) await unggahFotoPengolahan(Number(id), jenis === 'hgl' ? 'foto_nota_timbang' : 'foto_lhpk', file)
+      if (aksi === 'kirim') await api.patch(url, body)
     },
     onSuccess: async (_res, { aksi }) => {
       setForm(null)

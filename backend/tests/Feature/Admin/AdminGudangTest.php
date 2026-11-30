@@ -46,6 +46,62 @@ class AdminGudangTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['aksi' => 'admin_gudang_update']);
     }
 
+    public function test_kode_gudang_unik_tanpa_peduli_huruf_besar_kecil_dan_formatnya_dibatasi(): void
+    {
+        Sanctum::actingAs($this->user('admin'));
+
+        $this->postJson('/api/admin/gudang', ['kode_gudang' => ' gd-01 ', 'nama_gudang' => 'Satu'])
+            ->assertCreated()->assertJsonPath('data.kode_gudang', 'GD-01');
+
+        $this->postJson('/api/admin/gudang', ['kode_gudang' => 'GD-01', 'nama_gudang' => 'Dua'])
+            ->assertStatus(422)->assertJsonValidationErrors('kode_gudang');
+        $this->postJson('/api/admin/gudang', ['kode_gudang' => 'GD 02!', 'nama_gudang' => 'Dua'])
+            ->assertStatus(422)->assertJsonValidationErrors('kode_gudang');
+
+        // Ubah tanpa mengganti kode tidak bentrok dengan dirinya sendiri.
+        $id = Gudang::where('kode_gudang', 'GD-01')->value('id');
+        $this->patchJson("/api/admin/gudang/{$id}", ['kode_gudang' => 'gd-01', 'nama_gudang' => 'Satu Baru'])->assertOk();
+        $this->getJson("/api/admin/gudang/{$id}")->assertOk()->assertJsonPath('data.nama_gudang', 'Satu Baru');
+    }
+
+    public function test_gudang_nonaktif_tidak_bisa_dipakai_pengolahan_baru_dan_bisa_diaktifkan_lagi(): void
+    {
+        $admin = $this->user('admin');
+        $petugas = User::factory()->create(['role_id' => Role::where('nama_role', 'gudang')->value('id')]);
+        $gudang = Gudang::create(['kode_gudang' => 'GD-01', 'nama_gudang' => 'Satu', 'is_active' => true]);
+
+        Sanctum::actingAs($admin);
+        $this->patchJson("/api/admin/gudang/{$gudang->id}", ['is_active' => false])->assertOk()->assertJsonPath('data.is_active', false);
+        $this->getJson('/api/admin/gudang?aktif=0')->assertOk()->assertJsonCount(1, 'data');
+        $this->getJson('/api/admin/gudang?aktif=1')->assertOk()->assertJsonCount(0, 'data');
+
+        Sanctum::actingAs($petugas);
+        $this->postJson('/api/pengolahan-gabah', ['gudang_id' => $gudang->id])->assertStatus(422);
+
+        Sanctum::actingAs($admin);
+        $this->patchJson("/api/admin/gudang/{$gudang->id}", ['is_active' => true])->assertOk();
+
+        Sanctum::actingAs($petugas);
+        $this->postJson('/api/pengolahan-gabah', ['gudang_id' => $gudang->id])->assertCreated();
+    }
+
+    public function test_hapus_hanya_gudang_yang_belum_dipakai(): void
+    {
+        $admin = $this->user('admin');
+        $kosong = Gudang::create(['kode_gudang' => 'GD-01', 'nama_gudang' => 'Kosong', 'is_active' => true]);
+        $dipakai = Gudang::create(['kode_gudang' => 'GD-02', 'nama_gudang' => 'Dipakai', 'is_active' => true]);
+        Sanctum::actingAs(User::factory()->create(['role_id' => Role::where('nama_role', 'gudang')->value('id')]));
+        $this->postJson('/api/pengolahan-gabah', ['gudang_id' => $dipakai->id])->assertCreated();
+
+        Sanctum::actingAs($admin);
+        $this->deleteJson("/api/admin/gudang/{$dipakai->id}")->assertStatus(422)->assertJsonValidationErrors('gudang');
+        $this->deleteJson("/api/admin/gudang/{$kosong->id}")->assertNoContent();
+
+        $this->assertDatabaseMissing('gudang', ['id' => $kosong->id]);
+        $this->assertDatabaseHas('gudang', ['id' => $dipakai->id]);
+        $this->assertDatabaseHas('audit_logs', ['aksi' => 'admin_gudang_delete']);
+    }
+
     public function test_selain_admin_tidak_bisa_mengelola_gudang(): void
     {
         Sanctum::actingAs($this->user('gudang'));

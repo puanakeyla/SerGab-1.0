@@ -246,13 +246,14 @@ function FormIsi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: 'hgl' 
     }
     setProses(true);
     try {
-      const body = bodyTahap(jenis, form);
-      await api(`/pengolahan-gabah/${p.id}/${jenis}`, {
-        method: 'PATCH',
-        body: tahapPertama ? { ...body, makloon_user_id: Number(form.makloon_user_id) } : body,
-        idempotencyKey: kunci.current,
-      });
-      if (foto) await unggahFoto(p.id, jenis === 'hgl' ? 'foto_nota_timbang' : 'foto_lhpk', foto);
+      const isi = bodyTahap(jenis, form);
+      const body = tahapPertama ? { ...isi, makloon_user_id: Number(form.makloon_user_id) } : isi;
+      // Foto wajib ada di server sebelum kirim: simpan draft → unggah foto → kirim.
+      if (foto) {
+        await api(`/pengolahan-gabah/${p.id}/${jenis}`, { method: 'PATCH', body: { ...body, aksi: 'draft' }, idempotencyKey: randomUUID() });
+        await unggahFoto(p.id, jenis === 'hgl' ? 'foto_nota_timbang' : 'foto_lhpk', foto);
+      }
+      await api(`/pengolahan-gabah/${p.id}/${jenis}`, { method: 'PATCH', body, idempotencyKey: kunci.current });
       kunci.current = randomUUID();
       await hapusDraft(userId, p.id);
       Alert.alert('Terkirim', `Data diteruskan ke ${STAGE[berikut] ?? 'tahap berikutnya'}.`);

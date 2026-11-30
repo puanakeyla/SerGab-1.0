@@ -35,6 +35,9 @@ class PengolahanStageService
     /** Relasi data milik role yang menginput. Operasi & Pengadaan hanya memeriksa. */
     private const DATA = ['gudang' => 'hgl', 'ub_jastasma' => 'lhpk'];
 
+    /** Koleksi foto wajib per jenis data tahap. */
+    private const FOTO = ['hgl' => 'foto_nota_timbang', 'lhpk' => 'foto_lhpk'];
+
     private const RELASI = ['makloon', 'gudang', 'hgl.submittedBy', 'lhpk.submittedBy', 'riwayatPenolakan.penolak'];
 
     /**
@@ -71,6 +74,11 @@ class PengolahanStageService
      */
     public function simpanDraft(PengolahanGabah $pengolahan, User $actor, string $jenis, array $data): PengolahanGabah
     {
+        return $this->dalamKunci($pengolahan, fn (PengolahanGabah $terkunci) => $this->simpanDraftTerkunci($terkunci, $actor, $jenis, $data));
+    }
+
+    private function simpanDraftTerkunci(PengolahanGabah $pengolahan, User $actor, string $jenis, array $data): PengolahanGabah
+    {
         $role = $actor->role->nama_role;
         abort_unless($role === ($jenis === 'hgl' ? 'gudang' : 'ub_jastasma'), 403);
         $index = $this->posisiAktor($pengolahan, $role);
@@ -97,6 +105,11 @@ class PengolahanStageService
     /** Tahap 1 mengirim ulang setelah ditolak, atau tahap 2 mengirim datanya setelah menerima tahap 1. */
     public function kirimData(PengolahanGabah $pengolahan, User $actor, string $jenis, array $data): PengolahanGabah
     {
+        return $this->dalamKunci($pengolahan, fn (PengolahanGabah $terkunci) => $this->kirimDataTerkunci($terkunci, $actor, $jenis, $data));
+    }
+
+    private function kirimDataTerkunci(PengolahanGabah $pengolahan, User $actor, string $jenis, array $data): PengolahanGabah
+    {
         $role = $actor->role->nama_role;
         abort_unless($role === ($jenis === 'hgl' ? 'gudang' : 'ub_jastasma'), 403);
         $index = $this->posisiAktor($pengolahan, $role);
@@ -119,6 +132,12 @@ class PengolahanStageService
 
         return DB::transaction(function () use ($pengolahan, $actor, $role, $jenis, $data, $nextStage, $index, $makloonId) {
             $this->simpanDataTahap($pengolahan, $actor, $role, $data);
+            // Sama dengan TJP/MPP: dokumen wajib ada sebelum dikirim. Foto diunggah setelah
+            // draft tersimpan; bila belum ada, transaksi DB ini dibatalkan.
+            $koleksi = self::FOTO[$jenis];
+            if (! $this->dataTahap($pengolahan, $role)?->getFirstMedia($koleksi)) {
+                throw ValidationException::withMessages(['foto' => [($jenis === 'hgl' ? 'Foto nota timbang' : 'Foto LHPK').' wajib diunggah sebelum dikirim.']]);
+            }
             $pengolahan->update([
                 'current_stage' => $nextStage,
                 'status' => 'menunggu_review',
@@ -137,6 +156,11 @@ class PengolahanStageService
 
     /** Terima data tahap sebelumnya: data dikunci; Operasi meneruskan, Pengadaan menyelesaikan. */
     public function terima(PengolahanGabah $pengolahan, User $actor, ?string $tanggalOut = null): PengolahanGabah
+    {
+        return $this->dalamKunci($pengolahan, fn (PengolahanGabah $terkunci) => $this->terimaTerkunci($terkunci, $actor, $tanggalOut));
+    }
+
+    private function terimaTerkunci(PengolahanGabah $pengolahan, User $actor, ?string $tanggalOut): PengolahanGabah
     {
         $role = $actor->role->nama_role;
         $index = $this->posisiAktor($pengolahan, $role);
@@ -187,6 +211,11 @@ class PengolahanStageService
     /** Kembalikan ke tahap sebelumnya dengan alasan. Data tahap tujuan dibuka lagi untuk diperbaiki. */
     public function tolak(PengolahanGabah $pengolahan, User $actor, string $alasan): PengolahanGabah
     {
+        return $this->dalamKunci($pengolahan, fn (PengolahanGabah $terkunci) => $this->tolakTerkunci($terkunci, $actor, $alasan));
+    }
+
+    private function tolakTerkunci(PengolahanGabah $pengolahan, User $actor, string $alasan): PengolahanGabah
+    {
         $role = $actor->role->nama_role;
         $index = $this->posisiAktor($pengolahan, $role);
         if (! in_array('tolak', $this->aksiTersedia($pengolahan, $actor), true)) {
@@ -214,6 +243,16 @@ class PengolahanStageService
 
             return $pengolahan->fresh()->load(self::RELASI);
         });
+    }
+
+    /**
+     * Kunci baris pengolahan selama aksi berjalan, lalu periksa ulang status dari data terbaru.
+     * Tanpa ini dua petugas yang menekan Terima/Tolak bersamaan sama-sama lolos pemeriksaan:
+     * riwayat & notifikasi tercatat ganda dan Nomor OUT bisa terbit dua kali.
+     */
+    private function dalamKunci(PengolahanGabah $pengolahan, callable $aksi): PengolahanGabah
+    {
+        return DB::transaction(fn () => $aksi(PengolahanGabah::query()->lockForUpdate()->findOrFail($pengolahan->id)));
     }
 
     public function aksiTersedia(PengolahanGabah $pengolahan, User $actor): array

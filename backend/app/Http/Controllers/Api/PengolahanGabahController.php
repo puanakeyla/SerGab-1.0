@@ -20,7 +20,7 @@ class PengolahanGabahController extends Controller
     {
         $validated = $request->validate([
             'alur' => ['sometimes', Rule::in(['GDG', 'UBJ'])],
-            'status' => ['sometimes', Rule::in(['menunggu_review', 'ditolak', 'selesai', 'dibatalkan'])],
+            'status' => ['sometimes', Rule::in(['draft', 'menunggu_review', 'ditolak', 'selesai', 'dibatalkan'])],
             'current_stage' => ['sometimes', Rule::in(['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'selesai'])],
             'kategori' => ['sometimes', Rule::in(['perlu_tindakan', 'diproses', 'selesai', 'ditolak'])],
             'makloon_user_id' => ['sometimes', 'integer'],
@@ -41,7 +41,8 @@ class PengolahanGabahController extends Controller
             ->when(isset($validated['kategori']), function (Builder $q) use ($validated, $request) {
                 $role = $request->user()->role->nama_role;
                 match ($validated['kategori']) {
-                    'perlu_tindakan' => $q->where('current_stage', $role)->where('status', 'menunggu_review'),
+                    // Draft yang baru dibuat juga pekerjaan pembuatnya (belum dikirim).
+                    'perlu_tindakan' => $q->where('current_stage', $role)->whereIn('status', ['draft', 'menunggu_review']),
                     'diproses' => $q->where('status', 'menunggu_review')->where('current_stage', '!=', $role),
                     'selesai' => $q->where('status', 'selesai'),
                     'ditolak' => $q->where('status', 'ditolak'),
@@ -71,7 +72,7 @@ class PengolahanGabahController extends Controller
 
     /** Form penerimaan HGL (Gudang); sama untuk buat alur GDG dan isi/perbaiki HGL. */
     private const ATURAN_HGL = [
-        'tanggal_terima' => ['required', 'date'],
+        'tanggal_terima' => ['required', 'date', 'before_or_equal:today'],
         'hgl_kg' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
         'estimasi_gabah_kg' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
         'plat_mobil' => ['required', 'string', 'max:20'],
@@ -102,7 +103,7 @@ class PengolahanGabahController extends Controller
     {
         $validated = $request->validate($this->aturan($request, [
             'no_lhpk' => ['required', 'string', 'max:50', Rule::unique('data_lhpk', 'no_lhpk')->ignore($pengolahanGabah->lhpk?->id)],
-            'tanggal_lhpk' => ['required', 'date'],
+            'tanggal_lhpk' => ['required', 'date', 'before_or_equal:today'],
             'kuantum_olah_kg' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
             'ka1' => ['nullable', 'numeric', 'between:0,100'],
             'ka2' => ['nullable', 'numeric', 'between:0,100'],
