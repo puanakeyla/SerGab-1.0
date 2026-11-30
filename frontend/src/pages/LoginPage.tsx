@@ -93,8 +93,9 @@ export default function LoginPage() {
             {error && <p className="alert-danger mt-6">{error}</p>}
 
             <div className="mt-6">
-              <label className="label">Username</label>
+              <label htmlFor="username" className="label">Username</label>
               <input
+                id="username"
                 className="input"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
@@ -103,8 +104,9 @@ export default function LoginPage() {
             </div>
 
             <div className="mt-4">
-              <label className="label">Password</label>
+              <label htmlFor="password" className="label">Password</label>
               <input
+                id="password"
                 type="password"
                 className="input"
                 value={password}

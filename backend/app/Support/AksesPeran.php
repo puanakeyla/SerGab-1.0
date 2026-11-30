@@ -20,6 +20,7 @@ class AksesPeran
         '/monitoring' => ['label' => 'Monitoring', 'roles' => ['admin']],
         '/rekap' => ['label' => 'Rekap Data', 'roles' => ['jemput_pangan', 'makloon', 'ub_jastasma', 'pengadaan', 'keuangan', 'admin']],
         '/admin/audit-logs' => ['label' => 'Audit Log', 'roles' => ['admin']],
+        '/pengolahan-gabah' => ['label' => 'Pengolahan Gabah', 'roles' => ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin']],
     ];
 
     /**
@@ -44,6 +45,12 @@ class AksesPeran
             'label' => 'Foto & Antrean Unggah',
             'keterangan' => 'Potret dokumen, unggah otomatis saat online',
             'roles' => ['jemput_pangan', 'makloon', 'ub_jastasma', 'admin'],
+        ],
+        '/pengolahan-gabah' => [
+            'label' => 'Pengolahan Gabah',
+            'keterangan' => 'Validasi alur Gudang dan UB Jastasma',
+            // Selaras dengan middleware role: GET /pengolahan-gabah di routes/api.php.
+            'roles' => ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin'],
         ],
     ];
 

@@ -35,7 +35,7 @@ class AksesPeranTest extends TestCase
 
         $this->assertContains('/transaksi/baru', $akses['web']['halaman']);
         $this->assertNotContains('/transaksi/baru', array_column($akses['web']['menu'], 'path'));
-        $this->assertSame(['/foto'], array_column($akses['mobile']['menu'], 'path'));
+        $this->assertSame(['/foto', '/pengolahan-gabah'], array_column($akses['mobile']['menu'], 'path'));
         $this->assertNotContains('transaksi.buat', $akses['aksi']);
         $this->assertContains('foto.hapus', $akses['aksi']);
     }
@@ -46,5 +46,18 @@ class AksesPeranTest extends TestCase
 
         $this->assertContains('/keuangan', $akses['web']['halaman']);
         $this->assertSame(['po.bayar'], $akses['aksi']);
+    }
+
+    public function test_menu_pengolahan_gabah_hanya_untuk_role_modul(): void
+    {
+        foreach (['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin'] as $role) {
+            $akses = $this->me($role);
+            $this->assertContains('/pengolahan-gabah', $akses['web']['halaman'], $role);
+            $this->assertContains('/pengolahan-gabah', array_column($akses['mobile']['menu'], 'path'), $role);
+        }
+
+        $akses = $this->me('makloon');
+        $this->assertNotContains('/pengolahan-gabah', $akses['web']['halaman']);
+        $this->assertNotContains('/pengolahan-gabah', array_column($akses['mobile']['menu'], 'path'));
     }
 }

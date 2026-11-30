@@ -39,7 +39,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
 
-  const { data: user, isLoading } = useQuery({
+  const { data, isLoading } = useQuery<User | null>({
     queryKey: ['me'],
     queryFn: async () => {
       const { data } = await api.get<{ user: User }>('/api/me')
@@ -47,6 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     retry: false,
   })
+  const user = data ?? undefined
 
   const login = async (username: string, password: string) => {
     await api.get('/sanctum/csrf-cookie')
@@ -56,7 +57,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const logout = async () => {
     await api.post('/api/logout')
-    queryClient.setQueryData(['me'], undefined)
+    // null, bukan undefined: React Query v5 mengabaikan setQueryData(..., undefined), sehingga
+    // dulu user tetap tampil login di dasbor sesudah menekan Keluar.
+    queryClient.setQueryData(['me'], null)
   }
 
   const boleh = (aksi: string) => !!user?.akses.aksi.includes(aksi)
