@@ -51,7 +51,7 @@ function RedirectToTransaksiDetail() {
   return <Navigate to={`/transaksi/${encodeURIComponent(id ?? '')}`} replace />
 }
 
-function AppRoutes() {
+export function AppRoutes() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
