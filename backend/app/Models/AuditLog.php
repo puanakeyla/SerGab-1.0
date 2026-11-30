@@ -11,6 +11,8 @@ class AuditLog extends Model
 
     protected $fillable = [
         'transaksi_id',
+        'pengolahan_gabah_id',
+        'mo_id',
         'user_id',
         'aksi',
         'detail',

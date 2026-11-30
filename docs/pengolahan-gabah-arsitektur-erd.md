@@ -48,7 +48,9 @@ Aturan antar-lapisan:
 
 ## 2. Struktur proyek (file modul Pengolahan Gabah)
 
-Hanya backend. `frontend/` dan `mobile/` tidak diubah oleh modul ini.
+Backend API adalah sumber tunggal aturan alur; web React dan aplikasi mobile memakai endpoint
+yang sama. Layar alur GDG/UBJ untuk Gudang, UB Jastasma, dan Operasi telah ditambahkan, sedangkan
+fitur MO, jaminan, koreksi, dan laporan masih backlog.
 
 ```
 backend/

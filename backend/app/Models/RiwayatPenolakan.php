@@ -13,6 +13,8 @@ class RiwayatPenolakan extends Model
 
     protected $fillable = [
         'transaksi_id',
+        'pengolahan_gabah_id',
+        'mo_id',
         'tahap',
         'catatan',
         'ditolak_oleh',
@@ -29,6 +31,11 @@ class RiwayatPenolakan extends Model
     public function transaksi(): BelongsTo
     {
         return $this->belongsTo(Transaksi::class, 'transaksi_id', 'id_transaksi');
+    }
+
+    public function pengolahanGabah(): BelongsTo
+    {
+        return $this->belongsTo(PengolahanGabah::class);
     }
 
     public function penolak(): BelongsTo

@@ -14,6 +14,8 @@ class AdminUserResource extends JsonResource
             'username' => $this->username,
             'role_id' => $this->role_id,
             'role' => $this->whenLoaded('role'),
+            'gudang_id' => $this->gudang_id,
+            'gudang' => $this->whenLoaded('gudang'),
             'nama_maklon' => $this->nama_maklon,
             'kecamatan' => $this->kecamatan,
             'kabupaten' => $this->kabupaten,

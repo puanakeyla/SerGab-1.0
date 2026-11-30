@@ -1,9 +1,21 @@
 # Modul Pengolahan Gabah — Kontrak REST API Awal (v0.3, draf untuk disepakati FE)
 
-Status: **draf**. Setelah disepakati frontend web dan mobile, kontrak ini juga diekspor ke
-Postman Collection. Setiap perubahan dicatat di Riwayat Perubahan beserta nomor versinya.
+Status: **draf untuk endpoint modul yang belum dikerjakan**. Subset alur Pengolahan Gabah
+GDG/UBJ pada bagian 3.2 kini diimplementasikan untuk API bersama, web, dan mobile. Endpoint MO,
+master Gudang CRUD, jaminan, koreksi, dan laporan pada bagian selanjutnya tetap backlog. Setelah
+kontrak lengkap disepakati, kontrak ini juga diekspor ke Postman Collection.
 Model data dan tabel transisi: lihat
 [pengolahan-gabah-arsitektur-erd.md](pengolahan-gabah-arsitektur-erd.md).
+
+### Cakupan yang sudah tersedia
+
+- `GET /pengolahan-gabah`, `GET /pengolahan-gabah/{id}`, `GET /gudang-options`
+- `POST /pengolahan-gabah`, `PATCH /pengolahan-gabah/{id}/hgl`,
+  `PATCH /pengolahan-gabah/{id}/lhpk`, `POST /pengolahan-gabah/{id}/foto`,
+  `POST /pengolahan-gabah/{id}/tolak`
+- Halaman web dan mobile memakai API yang sama; server mengirim `aksi_tersedia` dan menjadi
+  penentu final transisi serta otorisasi.
+- Cakupan saat ini berhenti saat data masuk tahap Operasi; pembuatan/review MO belum termasuk.
 
 ## 1. Konvensi umum
 
