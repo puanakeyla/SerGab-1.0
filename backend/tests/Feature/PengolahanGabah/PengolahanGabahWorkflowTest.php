@@ -8,6 +8,9 @@ use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
@@ -30,6 +33,7 @@ class PengolahanGabahWorkflowTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+        Storage::fake('foto-transaksi');
         $this->seed(RoleSeeder::class);
         $this->gudang = Gudang::create(['kode_gudang' => 'GD-01', 'nama_gudang' => 'Gudang Satu', 'is_active' => true]);
         $this->makloon = $this->buatUser('makloon');
@@ -409,5 +413,115 @@ class PengolahanGabahWorkflowTest extends TestCase
         $jenis = $user->role->nama_role === 'gudang' ? 'hgl' : 'lhpk';
 
         return $this->actingAs($user)->patchJson("/api/pengolahan-gabah/{$buat->json('data.id')}/{$jenis}", $data);
+    }
+
+    /**
+     * Kirim HGL/LHPK mewajibkan foto, jadi tes yang mengirim mengikuti urutan klien:
+     * simpan draft, unggah foto, lalu kirim. Draft & unggah yang gagal (mis. role salah)
+     * diabaikan; yang diperiksa tetap respons kirim.
+     */
+    public function patchJson($uri, array $data = [], array $headers = [], $options = 0): TestResponse
+    {
+        if (preg_match('#/api/pengolahan-gabah/(\d+)/(hgl|lhpk)$#', $uri, $m) && ($data['aksi'] ?? null) !== 'draft') {
+            parent::patchJson($uri, [...$data, 'aksi' => 'draft']);
+            $this->unggahFoto((int) $m[1], $m[2]);
+        }
+
+        return parent::patchJson($uri, $data, $headers, $options);
+    }
+
+    private function unggahFoto(int $id, string $jenis): TestResponse
+    {
+        return $this->post("/api/pengolahan-gabah/{$id}/foto", [
+            'jenis_foto' => $jenis === 'hgl' ? 'foto_nota_timbang' : 'foto_lhpk',
+            'foto' => UploadedFile::fake()->image('nota.jpg'),
+        ], ['Accept' => 'application/json']);
+    }
+
+    public function test_kirim_hgl_tanpa_foto_nota_timbang_ditolak_dan_tidak_pindah_tahap(): void
+    {
+        $id = $this->actingAs($this->gudangUser)->postJson('/api/pengolahan-gabah', ['gudang_id' => $this->gudang->id])->json('data.id');
+        $hgl = ['tanggal_terima' => '2026-11-25', 'hgl_kg' => 7800, 'estimasi_gabah_kg' => 20800, 'plat_mobil' => 'B 1 ZY', 'supir' => 'CANDRA', 'makloon_user_id' => $this->makloon->id];
+
+        parent::patchJson("/api/pengolahan-gabah/{$id}/hgl", [...$hgl, 'aksi' => 'draft'])->assertOk();
+        parent::patchJson("/api/pengolahan-gabah/{$id}/hgl", $hgl)->assertStatus(422)->assertJsonValidationErrors('foto');
+        $p = PengolahanGabah::find($id);
+        $this->assertSame(['gudang', 'draft'], [$p->current_stage, $p->status]);
+
+        $this->unggahFoto($id, 'hgl')->assertCreated();
+        Storage::disk('foto-transaksi')->assertExists(PengolahanGabah::find($id)->hgl->getFirstMedia('foto_nota_timbang')->getPathRelativeToRoot());
+
+        parent::patchJson("/api/pengolahan-gabah/{$id}/hgl", $hgl)->assertOk()
+            ->assertJsonPath('data.current_stage', 'ub_jastasma')
+            ->assertJsonPath('data.status', 'menunggu_review');
+    }
+
+    public function test_tanggal_terima_hgl_tidak_boleh_di_masa_depan(): void
+    {
+        $id = $this->actingAs($this->gudangUser)->postJson('/api/pengolahan-gabah', ['gudang_id' => $this->gudang->id])->json('data.id');
+
+        $this->patchJson("/api/pengolahan-gabah/{$id}/hgl", [
+            'tanggal_terima' => now()->addDay()->toDateString(), 'hgl_kg' => 7800, 'estimasi_gabah_kg' => 20800,
+            'plat_mobil' => 'B 1 ZY', 'supir' => 'CANDRA', 'makloon_user_id' => $this->makloon->id,
+        ])->assertStatus(422)->assertJsonValidationErrors('tanggal_terima');
+    }
+
+    public function test_draft_baru_masuk_kategori_perlu_tindakan_pembuatnya(): void
+    {
+        $id = $this->actingAs($this->gudangUser)->postJson('/api/pengolahan-gabah', ['gudang_id' => $this->gudang->id])
+            ->assertCreated()
+            ->assertJsonPath('data.status', 'draft')
+            ->assertJsonPath('data.current_stage', 'gudang')
+            ->json('data.id');
+
+        $this->getJson('/api/pengolahan-gabah?kategori=perlu_tindakan')->assertOk()->assertJsonPath('data.0.id', $id);
+        $this->getJson('/api/pengolahan-gabah?status=draft')->assertOk()->assertJsonPath('data.0.id', $id);
+        $this->actingAs($this->ubj)->getJson('/api/pengolahan-gabah?kategori=perlu_tindakan')->assertOk()->assertJsonCount(0, 'data');
+    }
+
+    public function test_tolak_menyimpan_alasan_pelaku_dan_waktu_lalu_tampil_di_detail(): void
+    {
+        $id = $this->buatGdg();
+        $this->travelTo(now()->setTime(10, 15));
+
+        $this->actingAs($this->ubj)->postJson("/api/pengolahan-gabah/{$id}/tolak", ['alasan' => '   '])
+            ->assertStatus(422)->assertJsonValidationErrors('alasan');
+        $this->actingAs($this->ubj)->postJson("/api/pengolahan-gabah/{$id}/tolak", ['alasan' => 'Berat HGL tidak sesuai nota'])
+            ->assertOk()
+            ->assertJsonPath('data.current_stage', 'gudang')
+            ->assertJsonPath('data.status', 'ditolak');
+
+        $this->assertDatabaseHas('riwayat_penolakan', [
+            'pengolahan_gabah_id' => $id,
+            'tahap' => 'ub_jastasma',
+            'catatan' => 'Berat HGL tidak sesuai nota',
+            'ditolak_oleh' => $this->ubj->id,
+            'ditolak_pada' => now()->toDateTimeString(),
+        ]);
+        $this->assertDatabaseHas('audit_logs', ['pengolahan_gabah_id' => $id, 'aksi' => 'tolak_pengolahan_gabah', 'user_id' => $this->ubj->id]);
+
+        $this->actingAs($this->gudangUser)->getJson("/api/pengolahan-gabah/{$id}")
+            ->assertOk()
+            ->assertJsonPath('data.riwayat_penolakan.0.catatan', 'Berat HGL tidak sesuai nota')
+            ->assertJsonPath('data.riwayat_penolakan.0.ditolak_oleh', $this->ubj->username)
+            ->assertJsonPath('data.penolakan_terakhir.ditolak_oleh.id', $this->ubj->id);
+    }
+
+    public function test_terima_ganda_ditolak_dan_nomor_out_hanya_terbit_sekali(): void
+    {
+        $id = $this->sampaiPengadaan();
+
+        $this->actingAs($this->pengadaan)->postJson("/api/pengolahan-gabah/{$id}/terima", ['tanggal_out' => '2026-11-28'])
+            ->assertOk()->assertJsonPath('data.status', 'selesai');
+        $noOut = PengolahanGabah::find($id)->no_out;
+
+        $this->actingAs($this->pengadaan)->postJson("/api/pengolahan-gabah/{$id}/terima", ['tanggal_out' => '2026-11-28'])
+            ->assertStatus(422);
+        $this->actingAs($this->pengadaan)->postJson("/api/pengolahan-gabah/{$id}/tolak", ['alasan' => 'Telat menolak'])
+            ->assertStatus(422);
+
+        $this->assertSame($noOut, PengolahanGabah::find($id)->no_out);
+        $this->assertSame(1, (int) DB::table('nomor_urut_transaksi')->where('skema', 'OUT')->value('urut'));
+        $this->assertDatabaseCount('riwayat_penolakan', 0);
     }
 }
