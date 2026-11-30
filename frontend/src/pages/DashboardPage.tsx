@@ -31,6 +31,8 @@ const ROLE_LABEL: Record<string, string> = {
   pengadaan: 'Pengadaan',
   keuangan: 'Keuangan',
   makloon: 'Makloon',
+  gudang: 'Gudang',
+  operasi: 'Operasi',
 }
 
 const ROLE_SUBTITLE: Record<string, string> = {
@@ -40,6 +42,8 @@ const ROLE_SUBTITLE: Record<string, string> = {
   keuangan: 'Proses pembayaran PO tepat waktu agar rantai serap terus berjalan.',
   admin: 'Pantau seluruh alur TJP dan MPP dari input awal sampai pembayaran.',
   makloon: 'Kelola bongkar dan proses gabah dari mitra dengan rapi dan tepat waktu.',
+  gudang: 'Catat penerimaan HGL dan teruskan data sesuai alur pengolahan gabah.',
+  operasi: 'Tinjau data pengolahan gabah dan kembalikan bila perlu diperbaiki.',
 }
 
 // Urutan blok tahap pada tabel datar: TJP dulu baru MPP, sama seperti pengurutan rekap.
