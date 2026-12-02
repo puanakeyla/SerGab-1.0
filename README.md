@@ -1,4 +1,4 @@
-﻿# SerGab Lampung — Sistem Serap Gabah
+﻿# SerGab Lampung - Sistem Serap Gabah
 
 Aplikasi Sistem Informasi Serap Gabah untuk Perum BULOG. Project ini terdiri dari backend Laravel API, frontend React/Vite, dan aplikasi mobile Expo (React Native).
 
