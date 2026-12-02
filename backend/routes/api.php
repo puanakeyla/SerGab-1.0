@@ -8,6 +8,7 @@ use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FotoController;
 use App\Http\Controllers\Api\FotoStreamController;
 use App\Http\Controllers\Api\MakloonOptionController;
+use App\Http\Controllers\Api\MoController;
 use App\Http\Controllers\Api\MonitoringController;
 use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PengadaanController;
@@ -53,6 +54,13 @@ Route::middleware(['auth:sanctum', 'user.aktif', 'idempotency'])->group(function
         ->middleware('role:gudang|ub_jastasma|operasi|pengadaan');
     Route::post('/pengolahan-gabah/{pengolahanGabah}/tolak', [PengolahanGabahController::class, 'tolak'])
         ->middleware('role:gudang|ub_jastasma|operasi|pengadaan');
+
+    // MO: Operasi menggabungkan pengolahan dari satu Makloon lalu mengirimnya ke Pengadaan.
+    Route::middleware('role:operasi')->group(function () {
+        Route::get('/mo/kandidat', [MoController::class, 'kandidat']);
+        Route::post('/mo', [MoController::class, 'store']);
+        Route::post('/mo/{mo}/kirim', [MoController::class, 'kirim']);
+    });
 
     // Angka ringkasan dashboard dihitung di database, bukan dari baris yang ter-fetch browser.
     Route::get('/dashboard/ringkasan', [DashboardController::class, 'ringkasan']);

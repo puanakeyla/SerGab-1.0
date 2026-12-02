@@ -321,7 +321,7 @@ class PengolahanGabahWorkflowTest extends TestCase
             ->assertJsonPath('data.tahapan.2.status', 'ditolak');
 
         $this->actingAs($this->operasi)->getJson("/api/pengolahan-gabah/{$id}")
-            ->assertJsonPath('data.aksi_tersedia', ['terima', 'tolak']);
+            ->assertJsonPath('data.aksi_tersedia', ['masuk_mo', 'terima', 'tolak']);
 
         $this->actingAs($this->operasi)->postJson("/api/pengolahan-gabah/{$id}/tolak", ['alasan' => 'Perbaiki LHPK'])
             ->assertOk()
