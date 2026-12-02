@@ -275,7 +275,7 @@ class PengolahanGabahWorkflowTest extends TestCase
         $this->buat($this->ubj, $payload)->assertOk();
         $this->buat($this->ubj, $payload)
             ->assertStatus(422)
-            ->assertJsonValidationErrors('no_lhpk');
+            ->assertJsonValidationErrors(['no_lhpk' => 'Nomor LHPK sudah digunakan.']);
     }
 
     private function buatGdg(): int
@@ -332,6 +332,22 @@ class PengolahanGabahWorkflowTest extends TestCase
 
         $this->actingAs($this->ubj)->getJson("/api/pengolahan-gabah/{$id}")
             ->assertJsonPath('data.aksi_tersedia', ['isi_lhpk']);
+    }
+
+    /** Foto beku setelah dikirim: tidak bisa ditukar saat tahap berikutnya sedang memeriksa. */
+    public function test_foto_tidak_bisa_diganti_setelah_data_dikirim(): void
+    {
+        $id = $this->buatGdg();
+
+        $this->actingAs($this->gudangUser);
+        $this->unggahFoto($id, 'hgl')->assertStatus(422);
+        $this->actingAs($this->ubj);
+        $this->unggahFoto($id, 'lhpk')->assertStatus(422);
+
+        // Setelah ditolak, pemilik data boleh mengganti fotonya lagi.
+        $this->actingAs($this->ubj)->postJson("/api/pengolahan-gabah/{$id}/tolak", ['alasan' => 'Foto nota buram'])->assertOk();
+        $this->actingAs($this->gudangUser);
+        $this->unggahFoto($id, 'hgl')->assertCreated();
     }
 
     private function sampaiPengadaan(): int

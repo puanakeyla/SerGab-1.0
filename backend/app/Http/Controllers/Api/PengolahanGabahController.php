@@ -112,7 +112,7 @@ class PengolahanGabahController extends Controller
             'menir_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'katul_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             ...self::ATURAN_MAKLOON,
-        ]));
+        ]), ['no_lhpk.unique' => 'Nomor LHPK sudah digunakan.']);
 
         return new PengolahanGabahResource($this->simpanAtauKirim($request, $pengolahanGabah, 'lhpk', $validated));
     }
@@ -166,15 +166,12 @@ class PengolahanGabahController extends Controller
             default => abort(403),
         };
         abort_unless($collection === $validated['jenis_foto'], 403);
-        abort_unless($pengolahanGabah->mo_id === null && $pengolahanGabah->locked_at === null, 422, 'Data tahap ini sudah terkunci.');
-
-        $model = $collection === 'foto_nota_timbang' ? $pengolahanGabah->hgl : $pengolahanGabah->lhpk;
-        abort_unless($model === null || $model->locked_at === null, 422, 'Data tahap ini sudah diterima dan terkunci.');
-        abort_unless($model !== null && (
-            (int) $pengolahanGabah->created_by === (int) $request->user()->id
-            || (int) $model->submitted_by === (int) $request->user()->id
-            || $pengolahanGabah->current_stage === $role
-        ), 403);
+        $jenis = $collection === 'foto_nota_timbang' ? 'hgl' : 'lhpk';
+        // Foto hanya boleh diganti selama datanya boleh diisi (aturan sama dengan PATCH hgl/lhpk):
+        // setelah dikirim dan sedang diperiksa tahap berikutnya, foto ikut beku.
+        abort_unless(in_array('isi_'.$jenis, $this->stages->aksiTersedia($pengolahanGabah, $request->user()), true), 422, 'Foto tidak bisa diubah: belum giliran Anda atau data sudah dikirim/terkunci.');
+        // Foto menempel ke baris data tahap, jadi simpan draft dulu.
+        $model = $pengolahanGabah->{$jenis} ?? abort(422, 'Simpan draft data dulu sebelum mengunggah foto.');
         $media = $model->addMediaFromRequest('foto')->toMediaCollection($collection);
         $url = fn (?string $conversion = null) => URL::temporarySignedRoute('foto.stream', now()->addMinutes(5), array_filter([
             'media' => $media->id,
