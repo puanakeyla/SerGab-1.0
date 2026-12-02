@@ -61,7 +61,9 @@ class PengolahanGabahController extends Controller
                     ->orWhereHas('makloon', fn (Builder $m) => $m->where('nama_maklon', 'like', $like))
                     ->orWhereHas('lhpk', fn (Builder $lhpk) => $lhpk->where('no_lhpk', 'like', $like)));
             })
-            ->when($request->boolean('giliran'), fn (Builder $q) => $this->stages->filterKerjaan($q, $request->user()))
+            // Admin tidak punya tahap di alur: "Hanya giliran saya" (default aktif di web & mobile)
+            // diabaikan supaya daftarnya tidak selalu kosong.
+            ->when($request->boolean('giliran') && $request->user()->role->nama_role !== 'admin', fn (Builder $q) => $this->stages->filterKerjaan($q, $request->user()))
             ->latest('id');
 
         // Angka chip dihitung dari seluruh hasil filter (alur, cari, giliran), bukan halaman yang terbuka.
