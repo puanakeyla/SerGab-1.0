@@ -107,8 +107,8 @@ class MoTest extends TestCase
 
         $this->actingAs($this->pengadaan)->getJson("/api/mo/{$moId}")
             ->assertOk()->assertJsonPath('data.anggota.0.gudang', 'Gudang Satu');
-        $this->actingAs($this->pengadaan)->postJson("/api/mo/{$moId}/terima", ['tanggal_out' => '2026-11-27'])
-            ->assertStatus(422)->assertJsonValidationErrors('no_out');
+        $this->actingAs($this->pengadaan)->postJson("/api/mo/{$moId}/terima", ['no_out' => 'OUT/001'])
+            ->assertStatus(422)->assertJsonValidationErrors('tanggal_out');
 
         $this->actingAs($this->pengadaan)->postJson("/api/mo/{$moId}/terima", $out)
             ->assertOk()

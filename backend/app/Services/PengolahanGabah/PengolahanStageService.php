@@ -339,17 +339,20 @@ class PengolahanStageService
     }
 
     /**
-     * Pengadaan menyetujui MO dengan Nomor & Tanggal OUT (diisi petugas, sesuai desain). Seluruh
+     * Pengadaan menyetujui MO dengan Tanggal OUT; Nomor OUT diterbitkan sistem (OUT/2026/00001)
+     * kecuali petugas mengisinya manual. Seluruh
      * anggota selesai dan terkunci. Nomor OUT disimpan di MO saja: kolom `no_out` pengolahan unik,
      * jadi anggota membacanya lewat relasi `mo`.
      */
-    public function terimaMo(Mo $mo, User $actor, string $noOut, string $tanggalOut): Mo
+    public function terimaMo(Mo $mo, User $actor, ?string $noOut, string $tanggalOut): Mo
     {
         return DB::transaction(function () use ($mo, $actor, $noOut, $tanggalOut) {
             $mo = Mo::query()->lockForUpdate()->findOrFail($mo->id);
             if ($mo->current_stage !== 'pengadaan' || $mo->status !== 'menunggu_review') {
                 $this->statusTidakSesuai('MO tidak sedang menunggu diperiksa Pengadaan.');
             }
+            // Nomor diambil setelah status lolos supaya counter tidak terpakai oleh request yang ditolak.
+            $noOut ??= $this->nomorOut();
             $anggota = $mo->anggota()->lockForUpdate()->get();
             foreach ($anggota as $pengolahan) {
                 foreach (['gudang', 'ub_jastasma'] as $pemilik) {

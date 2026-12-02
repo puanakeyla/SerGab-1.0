@@ -46,11 +46,12 @@ class MoController extends Controller
     public function terima(Request $request, Mo $mo)
     {
         $validated = $request->validate([
-            'no_out' => ['required', 'string', 'max:50', 'unique:mo,no_out'],
+            // Kosong = Nomor OUT diterbitkan sistem; diisi = nomor manual dari petugas.
+            'no_out' => ['nullable', 'string', 'max:50', 'unique:mo,no_out'],
             'tanggal_out' => ['required', 'date', 'before_or_equal:today'],
         ], ['no_out.unique' => 'Nomor OUT sudah digunakan.']);
 
-        return new MoResource($this->stages->terimaMo($mo, $request->user(), $validated['no_out'], $validated['tanggal_out']));
+        return new MoResource($this->stages->terimaMo($mo, $request->user(), $validated['no_out'] ?? null, $validated['tanggal_out']));
     }
 
     public function kirim(Request $request, Mo $mo)
