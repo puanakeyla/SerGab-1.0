@@ -1,6 +1,6 @@
 import { randomUUID } from 'expo-crypto';
 import { useNetworkState } from 'expo-network';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import {
@@ -93,6 +93,10 @@ export default function PengolahanDetail() {
                 {aktif && diperiksa && (aksi.includes('terima') || aksi.includes('tolak')) && (
                   <PanelPeriksa p={p} diperiksa={diperiksa} onBerubah={muatUlang} />
                 )}
+                {/* Operasi meneruskan lewat MO (sama dengan web GabungMoForm). */}
+                {aktif && t.tahap === 'operasi' && (aksi.includes('masuk_mo') || aksi.includes('terima')) && (
+                  <Tombol label="Gabungkan LHPK jadi MO →" onPress={() => router.push({ pathname: '/mo', params: { id: String(p.id) } })} />
+                )}
                 {aktif && isiJenis && (
                   <FormIsi key={`${p.id}-${p.status}`} p={p} jenis={isiJenis} userId={user.id} onBerubah={muatUlang} />
                 )}
@@ -110,9 +114,6 @@ function PanelPeriksa({ p, diperiksa, onBerubah }: { p: Pengolahan; diperiksa: s
   const [alasan, setAlasan] = useState('');
   const [tanggalOut, setTanggalOut] = useState(hariIni());
   const [proses, setProses] = useState(false);
-  const [draftJam, setDraftJam] = useState<string | null>(null);
-  const jaringan = useNetworkState();
-  const offline = jaringan.isConnected === false || jaringan.isInternetReachable === false;
   const kunci = useRef(randomUUID());
   const isPengadaan = p.current_stage === 'pengadaan';
 
@@ -149,14 +150,14 @@ function PanelPeriksa({ p, diperiksa, onBerubah }: { p: Pengolahan; diperiksa: s
         Giliran Anda memeriksa data {STAGE[diperiksa]}. Terima untuk mengunci datanya{p.current_stage === 'operasi' ? ' dan meneruskan ke Pengadaan' : isPengadaan ? ' dan menerbitkan Nomor OUT' : ''}, atau tolak untuk mengembalikannya.
       </Text>
       {isPengadaan && <TextInput style={s.input} value={tanggalOut} onChangeText={setTanggalOut} placeholder="Tanggal OUT (YYYY-MM-DD)" accessibilityLabel="Tanggal OUT" />}
-      <Tombol
+      {!p.aksi_tersedia.includes('masuk_mo') && <Tombol
         label={proses ? 'Memproses...' : isPengadaan ? 'Terima & terbitkan OUT' : 'Terima & kunci'}
         mati={proses}
         onPress={() => Alert.alert('Terima data tahap ini?', `Data ${STAGE[diperiksa]} akan dikunci dan tidak bisa diubah lagi.`, [
           { text: 'Batal', style: 'cancel' },
           { text: 'Terima', onPress: () => void jalankan('terima') },
         ])}
-      />
+      />}
       <TextInput style={s.input} value={alasan} onChangeText={setAlasan} placeholder="Alasan penolakan (min. 5 karakter)" multiline maxLength={500} accessibilityLabel="Alasan penolakan" />
       <Tombol
         garis bahaya label="Tolak & kembalikan"
