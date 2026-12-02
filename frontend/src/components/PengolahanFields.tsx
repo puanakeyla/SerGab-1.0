@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import FotoPicker from './FotoPicker'
 import type { PengolahanGabah } from '../hooks/usePengolahanGabah'
-import { kg, type FormFields } from '../lib/pengolahan'
+import { hitungRendemen, kg, type FormFields } from '../lib/pengolahan'
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
   return <label className="grid gap-1 text-sm font-medium text-slate-700">{label}{children}</label>
@@ -15,9 +15,25 @@ export function HglFields({ values, onChange }: { values: FormFields; onChange: 
   return <>{text('tanggal_terima', 'Tanggal masuk', 'date')}{text('hgl_kg', 'Kuantum HGL (kg)', 'number')}{text('estimasi_gabah_kg', 'Estimasi gabah (kg)', 'number')}{text('plat_mobil', 'Plat mobil')}{text('supir', 'Supir')}</>
 }
 
-export function LhpkFields({ values, onChange }: { values: FormFields; onChange: (value: FormFields) => void }) {
-  const text = (key: string, label: string, type = 'number', required = false) => <Field key={key} label={label}><input className="input" required={required} type={type} min={type === 'number' ? 0 : undefined} step={type === 'number' ? 'any' : undefined} value={values[key] ?? ''} onChange={(e) => onChange({ ...values, [key]: e.target.value })} /></Field>
-  return <>{text('no_lhpk', 'No. LHPK', 'text', true)}{text('tanggal_lhpk', 'Tanggal LHPK', 'date', true)}{text('kuantum_olah_kg', 'Kuantum olah (kg)', 'number', true)}{text('ka1', 'KA 1 (%)')}{text('ka2', 'KA 2 (%)')}{text('ka3', 'KA 3 (%)')}{text('broken_kg', 'Broken (kg)')}{text('menir_kg', 'Menir (kg)')}{text('katul_kg', 'Katul (kg)')}</>
+// Urutan & label sama dengan form LHPK mobile (LHPK_FIELDS di mobile/src/components/Pengolahan.tsx).
+export function LhpkFields({ values, onChange, hglKg }: { values: FormFields; onChange: (value: FormFields) => void; hglKg?: string | null }) {
+  const hariIni = new Date().toISOString().slice(0, 10)
+  const text = (key: string, label: string, type = 'number', required = false, placeholder?: string) => <Field key={key} label={label}><input className="input" required={required} type={type} placeholder={placeholder} max={type === 'date' ? hariIni : undefined} min={type === 'number' ? 0 : undefined} step={type === 'number' ? 'any' : undefined} value={values[key] ?? ''} onChange={(e) => onChange({ ...values, [key]: e.target.value })} /></Field>
+  return <>
+    {text('no_lhpk', 'Nomor LHPK', 'text', true, 'LHPK/00832/02/2026/ADA08001')}
+    {text('tanggal_lhpk', 'Tanggal LHPK', 'date', true)}
+    {text('kuantum_olah_kg', 'Kuantum gabah yang sudah diolah (kg)', 'number', true)}
+    {text('broken_kg', 'Broken (kg)')}
+    {text('menir_kg', 'Menir (kg)')}
+    {text('katul_kg', 'Katul (kg)')}
+    {text('ka1', 'KA1 (%)')}
+    {text('ka2', 'KA2 (%)')}
+    {text('ka3', 'KA3 (%)')}
+    <p className="rounded-lg border border-border bg-white px-4 py-3 text-sm text-slate-500 md:col-span-2">
+      Rendemen otomatis: <strong className="text-primary-dark">{hitungRendemen(hglKg, values.kuantum_olah_kg)}</strong>
+      {!hglKg && <span className="ml-1 text-xs">(dihitung setelah data HGL Gudang ada)</span>}
+    </p>
+  </>
 }
 
 /**
@@ -76,11 +92,11 @@ export function LhpkRingkas({ p }: { p: PengolahanGabah }) {
   const persen = (v: string | null) => (v ? `${v}%` : '—')
   return <Ringkas
     baris={[
-      ['No. LHPK', l.no_lhpk],
+      ['Nomor LHPK', l.no_lhpk],
       ['Tanggal LHPK', l.tanggal_lhpk],
-      ['Kuantum olah', kg(l.kuantum_olah_kg)],
+      ['Kuantum gabah diolah', kg(l.kuantum_olah_kg)],
       ['Rendemen', p.rendemen === null ? '—' : `${p.rendemen}%`],
-      ['KA 1 / 2 / 3', `${persen(l.ka1)} / ${persen(l.ka2)} / ${persen(l.ka3)}`],
+      ['KA1 / KA2 / KA3', `${persen(l.ka1)} / ${persen(l.ka2)} / ${persen(l.ka3)}`],
       ['Broken / Menir / Katul', `${kg(l.broken_kg)} / ${kg(l.menir_kg)} / ${kg(l.katul_kg)}`],
     ]}
     foto={l.foto[0]}

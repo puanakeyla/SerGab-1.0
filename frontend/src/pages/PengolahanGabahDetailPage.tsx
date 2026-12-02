@@ -193,8 +193,8 @@ export default function PengolahanGabahDetailPage() {
                       {isiTahapPertama && <Field label="Makloon"><select className="input" required value={nilaiForm.makloon_user_id} onChange={(e) => setForm({ ...nilaiForm, makloon_user_id: e.target.value })}><option value="">{opsiMakloon.isLoading ? 'Memuat...' : 'Pilih Makloon'}</option>{opsiMakloon.data?.map((m) => <option key={m.id} value={m.id}>{m.nama_maklon}</option>)}</select></Field>}
                       {isiJenis === 'hgl'
                         ? <HglFields values={nilaiForm} onChange={setForm} />
-                        : <LhpkFields values={nilaiForm} onChange={setForm} />}
-                      <DokumenFoto label={isiJenis === 'hgl' ? 'Foto Nota Timbang' : 'Foto LHPK'} file={file} onChange={setFile} savedSrc={(isiJenis === 'hgl' ? p.hgl : p.lhpk)?.foto[0]?.url} />
+                        : <LhpkFields values={nilaiForm} onChange={setForm} hglKg={p.hgl?.hgl_kg} />}
+                      <DokumenFoto label={isiJenis === 'hgl' ? 'Foto Nota Timbang' : 'Foto LHPK/HPK'} file={file} onChange={setFile} savedSrc={(isiJenis === 'hgl' ? p.hgl : p.lhpk)?.foto[0]?.url} />
                       <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4 md:col-span-2"><button type="button" className="btn btn-ghost border border-border bg-white" disabled={kirim.isPending} onClick={() => kirim.mutate({ jenis: isiJenis, values: nilaiForm, aksi: 'draft' })}>{kirim.isPending ? 'Menyimpan...' : 'Simpan draft'}</button><button className="btn btn-primary" disabled={kirim.isPending}>{kirim.isPending ? 'Mengirim...' : `Kirim ke ${TAHAP_LABEL[p.tahapan[i + 1]?.tahap] ?? 'tahap berikutnya'}`}</button></div>
                     </form>
                   )}

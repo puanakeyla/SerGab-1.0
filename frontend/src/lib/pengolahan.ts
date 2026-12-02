@@ -15,6 +15,12 @@ export const TAHAP_LABEL: Record<string, string> = {
 export const kg = (v: string | null | undefined) =>
   v ? `${Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 })} kg` : '—'
 
+/** Rendemen = HGL / kuantum olah × 100, rumus sama dengan backend (PengolahanGabahResource). */
+export function hitungRendemen(hglKg: string | null | undefined, olahKg: string | null | undefined) {
+  const hgl = Number(hglKg), olah = Number(olahKg)
+  return hglKg && olah > 0 ? `${(Math.round((hgl / olah) * 10000) / 100).toLocaleString('id-ID')}%` : '—'
+}
+
 /** Isian awal form HGL dari data tersimpan (untuk perbaikan setelah ditolak). */
 export function hglDari(p: PengolahanGabah): FormFields {
   const h = p.hgl
