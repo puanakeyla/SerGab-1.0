@@ -39,19 +39,24 @@ export const HGL_FIELDS = [
 ] as const;
 export const HGL_WAJIB = ['tanggal_terima', 'hgl_kg', 'estimasi_gabah_kg', 'plat_mobil', 'supir'];
 export const LHPK_FIELDS = [
-  ['no_lhpk', 'No. LHPK', 'text'],
+  ['no_lhpk', 'Nomor LHPK', 'text'],
   ['tanggal_lhpk', 'Tanggal LHPK (YYYY-MM-DD)', 'text'],
-  ['kuantum_olah_kg', 'Kuantum olah (kg)', 'number'],
-  ['ka1', 'KA 1 (%)', 'number'],
-  ['ka2', 'KA 2 (%)', 'number'],
-  ['ka3', 'KA 3 (%)', 'number'],
+  ['kuantum_olah_kg', 'Kuantum gabah yang sudah diolah (kg)', 'number'],
   ['broken_kg', 'Broken (kg)', 'number'],
   ['menir_kg', 'Menir (kg)', 'number'],
   ['katul_kg', 'Katul (kg)', 'number'],
+  ['ka1', 'KA1 (%)', 'number'],
+  ['ka2', 'KA2 (%)', 'number'],
+  ['ka3', 'KA3 (%)', 'number'],
 ] as const;
 export const LHPK_WAJIB = ['no_lhpk', 'tanggal_lhpk', 'kuantum_olah_kg'];
 
 export const kg = (v: string | null | undefined) => (v ? `${Number(v).toLocaleString('id-ID', { maximumFractionDigits: 2 })} kg` : '—');
+/** Rendemen = HGL / kuantum olah × 100, sama dengan backend & web (hitungRendemen). */
+export function hitungRendemen(hglKg: string | null | undefined, olahKg: string | null | undefined) {
+  const hgl = Number(hglKg), olah = Number(olahKg);
+  return hglKg && olah > 0 ? `${(Math.round((hgl / olah) * 10000) / 100).toLocaleString('id-ID')}%` : '—';
+}
 export const hariIni = () => new Date().toISOString().slice(0, 10);
 export const tanggalJam = (v: string | null) => (v ? new Date(v).toLocaleString('id-ID', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 
@@ -135,11 +140,11 @@ export function LhpkRingkas({ p }: { p: Pengolahan }) {
   const persen = (v: string | null) => (v ? `${v}%` : '—');
   return <Ringkas
     baris={[
-      ['No. LHPK', l.no_lhpk],
+      ['Nomor LHPK', l.no_lhpk],
       ['Tanggal LHPK', l.tanggal_lhpk],
-      ['Kuantum olah', kg(l.kuantum_olah_kg)],
+      ['Kuantum gabah diolah', kg(l.kuantum_olah_kg)],
       ['Rendemen', p.rendemen === null ? '—' : `${p.rendemen}%`],
-      ['KA 1 / 2 / 3', `${persen(l.ka1)} / ${persen(l.ka2)} / ${persen(l.ka3)}`],
+      ['KA1 / KA2 / KA3', `${persen(l.ka1)} / ${persen(l.ka2)} / ${persen(l.ka3)}`],
       ['Broken / Menir / Katul', `${kg(l.broken_kg)} / ${kg(l.menir_kg)} / ${kg(l.katul_kg)}`],
     ]}
     foto={l.foto[0]}

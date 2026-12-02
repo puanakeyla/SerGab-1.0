@@ -1,9 +1,10 @@
 import { randomUUID } from 'expo-crypto';
+import { useNetworkState } from 'expo-network';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import {
-  bodyTahap, DokumenFoto, HGL_FIELDS, HGL_WAJIB, HglRingkas, hariIni, isianAwal, IsianForm, keterangan, labelStatus,
+  bodyTahap, DokumenFoto, HGL_FIELDS, HGL_WAJIB, HglRingkas, hariIni, hitungRendemen, isianAwal, IsianForm, keterangan, labelStatus,
   LHPK_FIELDS, LHPK_WAJIB, LhpkRingkas, Pilihan, s, STAGE, tanggalJam, Tombol, unggahFoto, type Fields, type Pengolahan,
 } from '@/components/Pengolahan';
 import { api, pesanKegagalan } from '@/lib/api';
@@ -109,6 +110,9 @@ function PanelPeriksa({ p, diperiksa, onBerubah }: { p: Pengolahan; diperiksa: s
   const [alasan, setAlasan] = useState('');
   const [tanggalOut, setTanggalOut] = useState(hariIni());
   const [proses, setProses] = useState(false);
+  const [draftJam, setDraftJam] = useState<string | null>(null);
+  const jaringan = useNetworkState();
+  const offline = jaringan.isConnected === false || jaringan.isInternetReachable === false;
   const kunci = useRef(randomUUID());
   const isPengadaan = p.current_stage === 'pengadaan';
 
@@ -174,6 +178,9 @@ function FormIsi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: 'hgl' 
   const [foto, setFoto] = useState<string | null>(null);
   const [siap, setSiap] = useState(false);
   const [proses, setProses] = useState(false);
+  const [draftJam, setDraftJam] = useState<string | null>(null);
+  const jaringan = useNetworkState();
+  const offline = jaringan.isConnected === false || jaringan.isInternetReachable === false;
   const kunci = useRef(randomUUID());
   const tersimpan = (jenis === 'hgl' ? p.hgl : p.lhpk)?.foto[0]?.url ?? null;
   const berikut = p.tahapan[p.tahapan.findIndex((t) => t.tahap === p.current_stage) + 1]?.tahap;
@@ -190,7 +197,9 @@ function FormIsi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: 'hgl' 
   }, [userId, p.id]);
   useEffect(() => {
     if (!siap) return;
-    const t = setTimeout(() => void simpanDraft(userId, p.id, { form, foto }).catch(() => {}), 400);
+    const t = setTimeout(() => void simpanDraft(userId, p.id, { form, foto })
+      .then(() => setDraftJam(new Date().toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })))
+      .catch(() => {}), 400);
     return () => clearTimeout(t);
   }, [siap, userId, p.id, form, foto]);
 
@@ -214,6 +223,10 @@ function FormIsi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: 'hgl' 
    * dan bisa dilanjutkan dari web. Foto ikut diunggah karena baris data tahap sudah ada.
    */
   async function simpanKeServer() {
+    if (offline) {
+      Alert.alert('Sedang offline', 'Isian & foto sudah tersimpan sebagai draft di HP. Simpan ke server saat sinyal kembali.');
+      return;
+    }
     setProses(true);
     try {
       const { makloon_user_id: makloonId, ...isi } = form;
@@ -242,6 +255,10 @@ function FormIsi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: 'hgl' 
     const wajib = [...(jenis === 'hgl' ? HGL_WAJIB : LHPK_WAJIB), ...(tahapPertama ? ['makloon_user_id'] : [])];
     if (wajib.some((k) => !form[k]?.trim())) {
       Alert.alert('Data belum lengkap', 'Lengkapi semua data wajib sebelum mengirim.');
+      return;
+    }
+    if (offline) {
+      Alert.alert('Sedang offline', DRAFT_AMAN);
       return;
     }
     setProses(true);
@@ -276,15 +293,23 @@ function FormIsi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: 'hgl' 
           pilih={(v) => setForm({ ...form, makloon_user_id: v })}
         />
       )}
+      {offline && <Text style={s.error}>Offline. Isian & foto tersimpan sebagai draft di HP; kirim saat sinyal kembali.</Text>}
       <IsianForm fields={jenis === 'hgl' ? HGL_FIELDS : LHPK_FIELDS} values={form} change={(k, v) => setForm({ ...form, [k]: v })} />
+      {jenis === 'lhpk' && (
+        <View style={s.ringkas}>
+          <Text style={s.redup}>Rendemen otomatis: <Text style={s.nilai}>{hitungRendemen(p.hgl?.hgl_kg, form.kuantum_olah_kg)}</Text></Text>
+          {!p.hgl && <Text style={s.redup}>Dihitung setelah data HGL Gudang ada.</Text>}
+        </View>
+      )}
       <DokumenFoto
-        label={jenis === 'hgl' ? 'Foto Nota Timbang' : 'Foto LHPK'}
+        label={jenis === 'hgl' ? 'Foto Nota Timbang' : 'Foto LHPK/HPK'}
         foto={foto}
         tersimpan={tersimpan}
         pilih={(sumber) => void pilihFoto(sumber)}
         hapus={() => { hapusBerkas(foto); setFoto(null); }}
       />
       <Text style={s.redup}>Simpan draft menyimpan isian & foto di server (bisa dilanjutkan dari web). Saat sinyal putus, isian tetap tersimpan sementara di HP.</Text>
+      {draftJam && <Text style={[s.redup, { color: '#1E6B4F' }]}>✓ Draft tersimpan di HP {draftJam}</Text>}
       <View style={{ flexDirection: 'row', gap: 10 }}>
         <View style={{ flex: 1 }}><Tombol garis label={proses ? 'Menyimpan...' : 'Simpan draft'} mati={proses} onPress={() => void simpanKeServer()} /></View>
         <View style={{ flex: 1 }}><Tombol label={proses ? 'Mengirim...' : `Kirim ke ${STAGE[berikut] ?? 'tahap berikutnya'}`} mati={proses} onPress={() => void kirim()} /></View>
