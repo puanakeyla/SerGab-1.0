@@ -91,7 +91,7 @@ export async function unggahFoto(id: number, jenis: string, uri: string) {
 export function keterangan(tahap: string, alur: 'GDG' | 'UBJ') {
   if (tahap === 'gudang') return alur === 'GDG' ? 'Input makloon, data masuk gudang, nota timbang.' : 'Mencocokkan data LHPK, lalu input data masuk gudang & nota timbang.';
   if (tahap === 'ub_jastasma') return alur === 'GDG' ? 'Mencocokkan data gudang, lalu input LHPK.' : 'Input makloon dan LHPK.';
-  if (tahap === 'operasi') return 'Memeriksa data HGL & LHPK, lalu meneruskan ke Pengadaan.';
+  if (tahap === 'operasi') return 'Memeriksa data HGL & LHPK, lalu menggabungkan LHPK ke MO untuk Pengadaan.';
   return 'Review akhir dan penerbitan Nomor OUT.';
 }
 

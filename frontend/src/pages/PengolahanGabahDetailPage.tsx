@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import ConfirmDialog from '../components/ConfirmDialog'
 import FormHero from '../components/FormHero'
+import GabungMoForm from '../components/pengolahan/GabungMoForm'
 import { DokumenFoto, Field, HglFields, HglRingkas, LhpkFields, LhpkRingkas } from '../components/PengolahanFields'
 import { usePengolahanDetail, type PengolahanGabah, type StatusTahap, type TahapPengolahan } from '../hooks/usePengolahanGabah'
 import api from '../lib/api'
@@ -14,7 +15,7 @@ import { bodyHgl, bodyLhpk, hglDari, lhpkDari, TAHAP_LABEL, unggahFotoPengolahan
 function keterangan(tahap: TahapPengolahan, alur: 'GDG' | 'UBJ') {
   if (tahap === 'gudang') return alur === 'GDG' ? 'Input makloon, data masuk gudang, nota timbang.' : 'Mencocokkan data LHPK, lalu input data masuk gudang & nota timbang.'
   if (tahap === 'ub_jastasma') return alur === 'GDG' ? 'Mencocokkan data gudang, lalu input LHPK.' : 'Input makloon, gudang, dan LHPK.'
-  if (tahap === 'operasi') return 'Memeriksa data HGL & LHPK, lalu meneruskan ke Pengadaan.'
+  if (tahap === 'operasi') return 'Memeriksa data HGL & LHPK, lalu menggabungkan LHPK ke MO untuk Pengadaan.'
   return 'Review akhir dan penerbitan Nomor OUT.'
 }
 
@@ -149,6 +150,9 @@ export default function PengolahanGabahDetailPage() {
             const punyaData = (t.tahap === 'gudang' && p.hgl) || (t.tahap === 'ub_jastasma' && p.lhpk) || (t.tahap === 'pengadaan' && p.no_out) || t.tahap === 'operasi'
             const bisaPeriksa = aktif && (aksi.includes('terima') || aksi.includes('tolak'))
             const isiDiSini = aktif && isiJenis !== null
+            // Operasi meneruskan lewat MO (kontrak API 3.3). `masuk_mo` dari server menggantikan
+            // tombol Terima; selama backend MO belum mengirimnya, Terima tetap ada sebagai jalur lama.
+            const isiMo = aktif && t.tahap === 'operasi' && (aksi.includes('masuk_mo') || aksi.includes('terima'))
             return (
               <li key={t.tahap} className="relative pl-14">
                 <span className={`absolute left-0 top-5 grid h-8 w-8 place-items-center rounded-full border text-xs font-bold ${sudah ? 'border-success bg-success text-white' : aktif ? 'border-accent bg-white text-accent ring-4 ring-accent/15' : 'border-border bg-white text-slate-400'}`}>
@@ -176,10 +180,12 @@ export default function PengolahanGabahDetailPage() {
                       <p className="mb-3 text-sm text-slate-600">Giliran Anda memeriksa data <strong>{TAHAP_LABEL[tahapDiperiksa]}</strong>. Terima untuk mengunci datanya{t.tahap === 'operasi' ? ' dan meneruskan ke Pengadaan' : t.tahap === 'pengadaan' ? ' dan menerbitkan Nomor OUT' : ''}, atau tolak untuk mengembalikannya.</p>
                       <div className="flex flex-wrap justify-end gap-3">
                         {aksi.includes('tolak') && <button type="button" className="btn btn-outline-danger" onClick={() => setDialog('tolak')}>Tolak</button>}
-                        {aksi.includes('terima') && <button type="button" className="btn btn-primary" onClick={() => setDialog('terima')}>{t.tahap === 'pengadaan' ? 'Terima & terbitkan OUT' : 'Terima & kunci'}</button>}
+                        {aksi.includes('terima') && !aksi.includes('masuk_mo') && <button type="button" className="btn btn-primary" onClick={() => setDialog('terima')}>{t.tahap === 'pengadaan' ? 'Terima & terbitkan OUT' : 'Terima & kunci'}</button>}
                       </div>
                     </div>
                   )}
+
+                  {isiMo && <div className="border-t border-border px-5 py-4"><GabungMoForm p={p} onChanged={segarkan} /></div>}
 
                   {isiDiSini && (
                     <form
