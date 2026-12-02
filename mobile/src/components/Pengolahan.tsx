@@ -21,6 +21,8 @@ export type Pengolahan = {
   lhpk: { no_lhpk: string; tanggal_lhpk: string; kuantum_olah_kg: string; ka1: string | null; ka2: string | null; ka3: string | null; broken_kg: string | null; menir_kg: string | null; katul_kg: string | null; foto: Foto[] } | null;
   penolakan_terakhir: { tahap: string; catatan: string; ditolak_oleh: { username: string } } | null;
   riwayat_penolakan: { tahap: string; catatan: string; ditolak_oleh: string | null; ditolak_pada: string }[];
+  mo_id: number | null;
+  no_mo: string | null;
   no_out: string | null;
   tanggal_out: string | null;
   /** Dihitung backend, urut sesuai alur: diterima / menunggu_review / diproses / ditolak / belum. */
@@ -92,7 +94,7 @@ export function keterangan(tahap: string, alur: 'GDG' | 'UBJ') {
   if (tahap === 'gudang') return alur === 'GDG' ? 'Input makloon, data masuk gudang, nota timbang.' : 'Mencocokkan data LHPK, lalu input data masuk gudang & nota timbang.';
   if (tahap === 'ub_jastasma') return alur === 'GDG' ? 'Mencocokkan data gudang, lalu input LHPK.' : 'Input makloon dan LHPK.';
   if (tahap === 'operasi') return 'Memeriksa data HGL & LHPK, lalu menggabungkan LHPK ke MO untuk Pengadaan.';
-  return 'Review akhir dan penerbitan Nomor OUT.';
+  return 'Review MO dan penerbitan Nomor OUT.';
 }
 
 export function labelStatus(status: string, tahap: string, p: Pengolahan) {

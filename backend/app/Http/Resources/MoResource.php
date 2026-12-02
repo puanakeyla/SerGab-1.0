@@ -13,7 +13,7 @@ class MoResource extends JsonResource
     public function toArray(Request $request): array
     {
         /** @var Mo $mo */
-        $mo = $this->resource->loadMissing(['makloon:id,nama_maklon', 'anggota.hgl', 'anggota.lhpk']);
+        $mo = $this->resource->loadMissing(['makloon:id,nama_maklon', 'anggota.hgl', 'anggota.lhpk', 'anggota.gudang:id,nama_gudang']);
 
         return [
             'id' => $mo->id,
@@ -32,6 +32,7 @@ class MoResource extends JsonResource
                 'no_pengolahan' => $p->no_pengolahan,
                 'alur' => $p->alur,
                 'no_lhpk' => $p->lhpk?->no_lhpk,
+                'gudang' => $p->gudang?->nama_gudang,
                 'kuantum_olah_kg' => $p->lhpk?->kuantum_olah_kg,
                 'hgl_kg' => $p->hgl?->hgl_kg,
             ])->values(),

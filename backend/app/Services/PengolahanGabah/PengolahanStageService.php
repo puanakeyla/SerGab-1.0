@@ -39,7 +39,7 @@ class PengolahanStageService
     /** Koleksi foto wajib per jenis data tahap. */
     private const FOTO = ['hgl' => 'foto_nota_timbang', 'lhpk' => 'foto_lhpk'];
 
-    private const RELASI = ['makloon', 'gudang', 'hgl.submittedBy', 'lhpk.submittedBy', 'riwayatPenolakan.penolak'];
+    private const RELASI = ['makloon', 'gudang', 'mo', 'hgl.submittedBy', 'lhpk.submittedBy', 'riwayatPenolakan.penolak'];
 
     /**
      * Pola sama dengan buat transaksi TJP/MPP: pembuat memilih gudang, nomor langsung terbit
@@ -339,6 +339,46 @@ class PengolahanStageService
     }
 
     /**
+     * Pengadaan menyetujui MO dengan Nomor & Tanggal OUT (diisi petugas, sesuai desain). Seluruh
+     * anggota selesai dan terkunci. Nomor OUT disimpan di MO saja: kolom `no_out` pengolahan unik,
+     * jadi anggota membacanya lewat relasi `mo`.
+     */
+    public function terimaMo(Mo $mo, User $actor, string $noOut, string $tanggalOut): Mo
+    {
+        return DB::transaction(function () use ($mo, $actor, $noOut, $tanggalOut) {
+            $mo = Mo::query()->lockForUpdate()->findOrFail($mo->id);
+            if ($mo->current_stage !== 'pengadaan' || $mo->status !== 'menunggu_review') {
+                $this->statusTidakSesuai('MO tidak sedang menunggu diperiksa Pengadaan.');
+            }
+            $anggota = $mo->anggota()->lockForUpdate()->get();
+            foreach ($anggota as $pengolahan) {
+                foreach (['gudang', 'ub_jastasma'] as $pemilik) {
+                    $this->kunci($this->dataTahap($pengolahan, $pemilik), $actor);
+                }
+                $pengolahan->update(['current_stage' => 'selesai', 'status' => 'selesai', 'locked_at' => now()]);
+            }
+            try {
+                $mo->update(['current_stage' => 'selesai', 'status' => 'selesai', 'no_out' => $noOut, 'tanggal_out' => $tanggalOut]);
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['no_out' => ['Nomor OUT sudah digunakan.']]);
+            }
+            AuditLog::create(['mo_id' => $mo->id, 'user_id' => $actor->id, 'aksi' => 'terima_mo', 'detail' => ['no_out' => $noOut, 'tanggal_out' => $tanggalOut]]);
+            foreach ($this->petugas('operasi', $actor) as $user) {
+                Notifikasi::create([
+                    'user_id' => $user->id,
+                    'actor_id' => $actor->id,
+                    'tipe' => 'mo',
+                    'judul' => 'MO disetujui Pengadaan',
+                    'pesan' => "MO {$mo->no_mo} selesai, Nomor OUT {$noOut}",
+                    'data' => ['mo_id' => $mo->id],
+                ]);
+            }
+
+            return $mo;
+        });
+    }
+
+    /**
      * Kunci baris pengolahan selama aksi berjalan, lalu periksa ulang status dari data terbaru.
      * Tanpa ini dua petugas yang menekan Terima/Tolak bersamaan sama-sama lolos pemeriksaan:
      * riwayat & notifikasi tercatat ganda dan Nomor OUT bisa terbit dua kali.
@@ -402,6 +442,7 @@ class PengolahanStageService
         return PengolahanGabah::query()->with([
             'makloon:id,nama_maklon,username',
             'gudang:id,kode_gudang,nama_gudang',
+            'mo:id,no_mo,no_out,tanggal_out',
             'hgl.submittedBy:id,username',
             'lhpk.submittedBy:id,username',
             'riwayatPenolakan.penolak:id,username',

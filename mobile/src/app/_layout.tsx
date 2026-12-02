@@ -43,6 +43,7 @@ function Navigasi() {
           <Stack.Screen name="pengolahan-gabah" options={{ title: 'Pengolahan Gabah' }} />
           <Stack.Screen name="pengolahan-detail" options={{ title: 'Pengolahan' }} />
           <Stack.Screen name="mo" options={{ title: 'Gabungkan ke MO' }} />
+          <Stack.Screen name="mo-detail" options={{ title: 'Detail MO' }} />
         </Stack.Protected>
       </Stack.Protected>
       <Stack.Protected guard={!user}>

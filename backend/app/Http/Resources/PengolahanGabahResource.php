@@ -37,8 +37,10 @@ class PengolahanGabahResource extends JsonResource
             ] : null,
             'mo_id' => $pengolahan->mo_id,
             'terkunci' => $pengolahan->locked_at !== null,
-            'no_out' => $pengolahan->no_out,
-            'tanggal_out' => $pengolahan->tanggal_out?->toDateString(),
+            'no_mo' => $pengolahan->mo?->no_mo,
+            // Anggota MO memakai Nomor OUT milik MO-nya (lihat PengolahanStageService::terimaMo).
+            'no_out' => $pengolahan->no_out ?? $pengolahan->mo?->no_out,
+            'tanggal_out' => ($pengolahan->tanggal_out ?? $pengolahan->mo?->tanggal_out)?->toDateString(),
             'tahapan' => app(PengolahanStageService::class)->tahapan($pengolahan),
             'rendemen' => $hgl?->hgl_kg !== null && (float) $lhpk?->kuantum_olah_kg > 0
                 ? round((float) $hgl->hgl_kg / (float) $lhpk->kuantum_olah_kg * 100, 2)

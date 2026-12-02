@@ -90,6 +90,44 @@ class MoTest extends TestCase
             ->assertStatus(422)->assertJsonValidationErrors('status');
     }
 
+    public function test_pengadaan_menerbitkan_out_untuk_mo(): void
+    {
+        $a = $this->sampaiOperasi($this->makloon, 'LHPK-A', 12500, 7800);
+        $b = $this->sampaiOperasi($this->makloon, 'LHPK-B', 10000, 6000);
+        $moId = $this->actingAs($this->operasi)->postJson('/api/mo', [
+            'no_mo' => 'MO/001', 'makloon_user_id' => $this->makloon->id,
+            'no_tm_ada' => 'TM-ADA-1', 'no_tm_gudang' => 'TM-GDG-1', 'pengolahan_gabah_ids' => [$a, $b],
+        ])->json('data.id');
+        $out = ['no_out' => 'OUT/001', 'tanggal_out' => '2026-11-27'];
+
+        // Belum dikirim: Pengadaan belum boleh menerbitkan OUT; Operasi tidak boleh sama sekali.
+        $this->actingAs($this->pengadaan)->postJson("/api/mo/{$moId}/terima", $out)->assertStatus(422)->assertJsonValidationErrors('status');
+        $this->actingAs($this->operasi)->postJson("/api/mo/{$moId}/kirim")->assertOk();
+        $this->actingAs($this->operasi)->postJson("/api/mo/{$moId}/terima", $out)->assertForbidden();
+
+        $this->actingAs($this->pengadaan)->getJson("/api/mo/{$moId}")
+            ->assertOk()->assertJsonPath('data.anggota.0.gudang', 'Gudang Satu');
+        $this->actingAs($this->pengadaan)->postJson("/api/mo/{$moId}/terima", ['tanggal_out' => '2026-11-27'])
+            ->assertStatus(422)->assertJsonValidationErrors('no_out');
+
+        $this->actingAs($this->pengadaan)->postJson("/api/mo/{$moId}/terima", $out)
+            ->assertOk()
+            ->assertJsonPath('data.status', 'selesai')
+            ->assertJsonPath('data.no_out', 'OUT/001')
+            ->assertJsonPath('data.tanggal_out', '2026-11-27');
+
+        foreach ([$a, $b] as $id) {
+            $this->actingAs($this->pengadaan)->getJson("/api/pengolahan-gabah/{$id}")
+                ->assertJsonPath('data.status', 'selesai')
+                ->assertJsonPath('data.terkunci', true)
+                ->assertJsonPath('data.no_out', 'OUT/001')
+                ->assertJsonPath('data.no_mo', 'MO/001');
+            $this->assertNotNull(PengolahanGabah::find($id)->hgl->locked_at);
+        }
+        $this->actingAs($this->pengadaan)->postJson("/api/mo/{$moId}/terima", ['no_out' => 'OUT/002', 'tanggal_out' => '2026-11-27'])
+            ->assertStatus(422)->assertJsonValidationErrors('status');
+    }
+
     public function test_makloon_berbeda_ditolak(): void
     {
         $a = $this->sampaiOperasi($this->makloon, 'LHPK-A', 12500, 7800);

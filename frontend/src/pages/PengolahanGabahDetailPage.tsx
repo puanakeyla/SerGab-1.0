@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import ConfirmDialog from '../components/ConfirmDialog'
 import FormHero from '../components/FormHero'
 import GabungMoForm from '../components/pengolahan/GabungMoForm'
+import MoPengadaanPanel from '../components/pengolahan/MoPengadaanPanel'
 import { DokumenFoto, Field, HglFields, HglRingkas, LhpkFields, LhpkRingkas } from '../components/PengolahanFields'
 import { usePengolahanDetail, type PengolahanGabah, type StatusTahap, type TahapPengolahan } from '../hooks/usePengolahanGabah'
 import api from '../lib/api'
@@ -16,7 +17,7 @@ function keterangan(tahap: TahapPengolahan, alur: 'GDG' | 'UBJ') {
   if (tahap === 'gudang') return alur === 'GDG' ? 'Input makloon, data masuk gudang, nota timbang.' : 'Mencocokkan data LHPK, lalu input data masuk gudang & nota timbang.'
   if (tahap === 'ub_jastasma') return alur === 'GDG' ? 'Mencocokkan data gudang, lalu input LHPK.' : 'Input makloon, gudang, dan LHPK.'
   if (tahap === 'operasi') return 'Memeriksa data HGL & LHPK, lalu menggabungkan LHPK ke MO untuk Pengadaan.'
-  return 'Review akhir dan penerbitan Nomor OUT.'
+  return 'Review MO dan penerbitan Nomor OUT.'
 }
 
 function labelStatus(status: StatusTahap, tahap: TahapPengolahan, p: PengolahanGabah) {
@@ -184,6 +185,8 @@ export default function PengolahanGabahDetailPage() {
                       </div>
                     </div>
                   )}
+
+                  {t.tahap === 'pengadaan' && p.mo_id && t.status !== 'belum' && <div className="border-t border-border px-5 py-4"><MoPengadaanPanel moId={p.mo_id} onChanged={segarkan} /></div>}
 
                   {isiMo && <div className="border-t border-border px-5 py-4"><GabungMoForm p={p} onChanged={segarkan} /></div>}
 

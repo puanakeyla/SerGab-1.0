@@ -38,6 +38,21 @@ class MoController extends Controller
         return response()->json(['data' => new MoResource($this->stages->buatMo($request->user(), $validated))], 201);
     }
 
+    public function show(Mo $mo)
+    {
+        return new MoResource($mo);
+    }
+
+    public function terima(Request $request, Mo $mo)
+    {
+        $validated = $request->validate([
+            'no_out' => ['required', 'string', 'max:50', 'unique:mo,no_out'],
+            'tanggal_out' => ['required', 'date', 'before_or_equal:today'],
+        ], ['no_out.unique' => 'Nomor OUT sudah digunakan.']);
+
+        return new MoResource($this->stages->terimaMo($mo, $request->user(), $validated['no_out'], $validated['tanggal_out']));
+    }
+
     public function kirim(Request $request, Mo $mo)
     {
         return new MoResource($this->stages->kirimMo($mo, $request->user()));

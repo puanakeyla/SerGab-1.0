@@ -40,6 +40,11 @@ class PengolahanGabah extends Model
         return $this->belongsTo(Gudang::class);
     }
 
+    public function mo(): BelongsTo
+    {
+        return $this->belongsTo(Mo::class);
+    }
+
     public function creator(): BelongsTo
     {
         return $this->belongsTo(User::class, 'created_by');

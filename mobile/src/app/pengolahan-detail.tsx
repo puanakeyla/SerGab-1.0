@@ -93,6 +93,9 @@ export default function PengolahanDetail() {
                 {aktif && diperiksa && (aksi.includes('terima') || aksi.includes('tolak')) && (
                   <PanelPeriksa p={p} diperiksa={diperiksa} onBerubah={muatUlang} />
                 )}
+                {t.tahap === 'pengadaan' && p.mo_id && t.status !== 'belum' && (
+                  <Tombol garis={!aktif || p.status === 'selesai'} label={`${p.no_mo ? `MO ${p.no_mo}` : 'Detail MO'}${aktif && p.status !== 'selesai' ? ' · terbitkan OUT' : ''} →`} onPress={() => router.push({ pathname: '/mo-detail', params: { id: String(p.mo_id) } })} />
+                )}
                 {/* Operasi meneruskan lewat MO (sama dengan web GabungMoForm). */}
                 {aktif && t.tahap === 'operasi' && (aksi.includes('masuk_mo') || aksi.includes('terima')) && (
                   <Tombol label="Gabungkan LHPK jadi MO →" onPress={() => router.push({ pathname: '/mo', params: { id: String(p.id) } })} />

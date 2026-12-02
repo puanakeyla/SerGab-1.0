@@ -35,6 +35,8 @@ export type PengolahanGabah = {
   makloon: { id: number; nama_maklon: string } | null
   gudang: { id: number; kode_gudang: string; nama_gudang: string } | null
   terkunci: boolean
+  mo_id: number | null
+  no_mo: string | null
   no_out: string | null
   tanggal_out: string | null
   /** Dihitung backend (PengolahanStageService::tahapan), urut sesuai alur. */
