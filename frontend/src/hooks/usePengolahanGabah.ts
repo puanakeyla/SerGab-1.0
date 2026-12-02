@@ -1,5 +1,6 @@
-import { useQuery } from '@tanstack/react-query'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
+import type { KerjaanId } from '../lib/kerjaanTransaksi'
 
 export type FotoPengolahan = { jenis: string; url: string; thumb_url: string }
 export type Hgl = {
@@ -47,17 +48,25 @@ export type PengolahanGabah = {
   penolakan_terakhir: { tahap: string; catatan: string; ditolak_oleh: { username: string }; ditolak_pada: string } | null
   riwayat_penolakan: { tahap: string; catatan: string; ditolak_oleh: string | null; ditolak_pada: string }[]
   aksi_tersedia: string[]
+  /** Antrean kerja role yang login (PengolahanStageService::kerjaan); null = bukan gilirannya. */
+  kerjaan: KerjaanId | null
 }
 
-export function usePengolahanGabah() {
+export type FilterPengolahan = { alur?: 'GDG' | 'UBJ'; giliran?: boolean; kerjaan?: KerjaanId; q?: string; page: number; per_page: number }
+type DaftarPengolahan = {
+  data: PengolahanGabah[]
+  meta: { current_page: number; last_page: number; from: number | null; to: number | null; total: number }
+  /** Angka chip dari seluruh hasil filter, bukan halaman yang terbuka. */
+  hitung: Record<'semua' | KerjaanId, number>
+}
+
+export function usePengolahanGabah(filter: FilterPengolahan) {
   return useQuery({
-    queryKey: ['pengolahan-gabah'],
-    queryFn: async () => {
-      const { data } = await api.get<{ data: PengolahanGabah[]; meta: { total: number } }>('/api/pengolahan-gabah', {
-        params: { per_page: 100 },
-      })
-      return data
-    },
+    queryKey: ['pengolahan-gabah', 'daftar', filter],
+    placeholderData: keepPreviousData,
+    queryFn: async () => (await api.get<DaftarPengolahan>('/api/pengolahan-gabah', {
+      params: { ...filter, giliran: filter.giliran ? 1 : undefined, q: filter.q || undefined },
+    })).data,
   })
 }
 

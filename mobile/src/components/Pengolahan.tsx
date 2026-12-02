@@ -4,6 +4,7 @@ import { randomUUID } from 'expo-crypto';
 import { File } from 'expo-file-system';
 import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { api } from '@/lib/api';
+import type { KerjaanId } from '@/lib/peran';
 import { warna } from '@/theme';
 
 export type Fields = Record<string, string>;
@@ -28,6 +29,8 @@ export type Pengolahan = {
   /** Dihitung backend, urut sesuai alur: diterima / menunggu_review / diproses / ditolak / belum. */
   tahapan: { tahap: string; status: string; terkunci_pada: string | null }[];
   aksi_tersedia: string[];
+  /** Antrean kerja role yang login (backend PengolahanStageService::kerjaan); null = bukan gilirannya. */
+  kerjaan: KerjaanId | null;
 };
 
 export const STAGE: Record<string, string> = { gudang: 'Gudang', ub_jastasma: 'UB Jastasma', operasi: 'Operasi', pengadaan: 'Pengadaan', selesai: 'Selesai' };

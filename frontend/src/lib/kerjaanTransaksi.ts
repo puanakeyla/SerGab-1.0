@@ -66,7 +66,7 @@ export function rejectedStages(row: TransaksiListItem | RekapTransaksi): RejectI
   return items
 }
 
-const KERJAAN_CLS: Record<KerjaanId, string> = {
+export const KERJAAN_CLS: Record<KerjaanId, string> = {
   periksa: 'badge-warning',
   isi: 'badge',
   draft: 'badge',

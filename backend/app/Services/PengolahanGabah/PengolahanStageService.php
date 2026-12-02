@@ -391,6 +391,71 @@ class PengolahanStageService
         return DB::transaction(fn () => $aksi(PengolahanGabah::query()->lockForUpdate()->findOrFail($pengolahan->id)));
     }
 
+    /**
+     * Antrean kerja role ini (chip daftar web & mobile): periksa / isi / draft / ditolak.
+     * `null` = semua yang sedang giliran role ini. Pasangan SQL dari kerjaan() di bawah;
+     * keduanya harus sejalan (dijaga PengolahanKerjaanTest).
+     */
+    public function filterKerjaan(Builder $query, User $actor, ?string $kerjaan = null): Builder
+    {
+        $role = $actor->role->nama_role;
+        $query->where('current_stage', $role)->whereNull('locked_at');
+
+        if (isset(self::DATA[$role])) {
+            // Tahap 2 role ini = alur milik role lain; data tahap 1-nya milik role lain itu.
+            $alurKedua = $role === 'gudang' ? 'UBJ' : 'GDG';
+            $dataPertama = $role === 'gudang' ? 'lhpk' : 'hgl';
+            $dataSendiri = self::DATA[$role];
+            $terkunci = fn (Builder $d) => $d->whereNotNull('locked_at');
+            $tahapDua = fn (Builder $q) => $q->where('alur', $alurKedua)->where('status', 'menunggu_review');
+
+            return match ($kerjaan) {
+                'periksa' => $query->where($tahapDua)->whereDoesntHave($dataPertama, $terkunci),
+                'isi' => $query->where($tahapDua)->whereHas($dataPertama, $terkunci)->whereDoesntHave($dataSendiri),
+                'draft' => $query->where(fn (Builder $q) => $q->where('status', 'draft')
+                    ->orWhere(fn (Builder $q) => $q->where($tahapDua)->whereHas($dataPertama, $terkunci)->whereHas($dataSendiri))),
+                'ditolak' => $query->where('status', 'ditolak'),
+                default => $query->whereIn('status', ['draft', 'menunggu_review', 'ditolak']),
+            };
+        }
+
+        return match ([$role, $kerjaan]) {
+            ['operasi', 'periksa'], ['operasi', null] => $query->whereNull('mo_id')->whereIn('status', $kerjaan ? ['menunggu_review'] : ['menunggu_review', 'ditolak']),
+            ['operasi', 'ditolak'] => $query->whereNull('mo_id')->where('status', 'ditolak'),
+            ['pengadaan', 'periksa'], ['pengadaan', null] => $query->where('status', 'menunggu_review'),
+            default => $query->whereRaw('1 = 0'),
+        };
+    }
+
+    /** Kerjaan satu baris untuk badge di daftar; sejalan dengan filterKerjaan(). */
+    public function kerjaan(PengolahanGabah $pengolahan, User $actor): ?string
+    {
+        $role = $actor->role->nama_role;
+        if ($pengolahan->current_stage !== $role || $pengolahan->locked_at !== null) {
+            return null;
+        }
+        if (isset(self::DATA[$role])) {
+            if ($pengolahan->status === 'draft' || $pengolahan->status === 'ditolak') {
+                return $pengolahan->status;
+            }
+            if ($pengolahan->status !== 'menunggu_review' || $pengolahan->alur !== ($role === 'gudang' ? 'UBJ' : 'GDG')) {
+                return null;
+            }
+            if (! $pengolahan->{$role === 'gudang' ? 'lhpk' : 'hgl'}?->locked_at) {
+                return 'periksa';
+            }
+
+            return $pengolahan->{self::DATA[$role]} ? 'draft' : 'isi';
+        }
+
+        return match (true) {
+            $role === 'operasi' && $pengolahan->mo_id === null && $pengolahan->status === 'menunggu_review' => 'periksa',
+            $role === 'operasi' && $pengolahan->mo_id === null && $pengolahan->status === 'ditolak' => 'ditolak',
+            $role === 'pengadaan' && $pengolahan->status === 'menunggu_review' => 'periksa',
+            default => null,
+        };
+    }
+
     public function aksiTersedia(PengolahanGabah $pengolahan, User $actor): array
     {
         $role = $actor->role->nama_role;

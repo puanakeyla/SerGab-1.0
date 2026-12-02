@@ -63,6 +63,7 @@ class PengolahanGabahResource extends JsonResource
                 'ditolak_pada' => $r->ditolak_pada,
             ])->values(),
             'aksi_tersedia' => app(PengolahanStageService::class)->aksiTersedia($pengolahan, $request->user()),
+            'kerjaan' => app(PengolahanStageService::class)->kerjaan($pengolahan, $request->user()),
             'created_at' => $pengolahan->created_at,
             'updated_at' => $pengolahan->updated_at,
         ];

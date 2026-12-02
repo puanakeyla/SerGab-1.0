@@ -13,8 +13,9 @@ import {
   rejectedStages,
   type KerjaanId,
 } from '../lib/kerjaanTransaksi'
-import { namaTampilan } from '../lib/namaUser'
+import { inisialMakloon, namaTampilan } from '../lib/namaUser'
 import { SkeletonMakloonGroups, SkeletonTable } from '../components/Skeleton'
+import { KerjaanChip } from '../components/AntreanKerja'
 
 type SkemaFilter = 'semua' | 'TJP' | 'MPP'
 type PengadaanTahapFilter = 'semua' | PengadaanTahapId
@@ -93,13 +94,6 @@ function groupByMakloon(items: TransaksiListItem[]): MakloonGroup[] {
   return Array.from(map.values()).sort((a, b) => a.nama.localeCompare(b.nama, 'id'))
 }
 
-// Inisial 2 huruf dari nama makloon, mengabaikan prefix "Makloon" (mis. "Makloon Sinar Jaya" -> "SJ").
-function inisialMakloon(nama: string) {
-  const kata = nama.replace(/^makloon\s+/i, '').trim().split(/\s+/).filter(Boolean)
-  const dua = (kata[0]?.[0] ?? '') + (kata[1]?.[0] ?? kata[0]?.[1] ?? '')
-  return (dua || nama.slice(0, 2)).toUpperCase()
-}
-
 function tanggalSingkat(value: string) {
   return new Intl.DateTimeFormat('id-ID', { day: '2-digit', month: 'short' }).format(new Date(value))
 }
@@ -117,21 +111,6 @@ function SkemaCount({ skema, count }: { skema: 'TJP' | 'MPP'; count: number }) {
 function KerjaanBadge({ row }: { row: TransaksiListItem }) {
   const item = kerjaan(row)
   return <span className={`badge ${item.cls}`} title={item.judul}>{item.label}</span>
-}
-
-/** Chip filter antrean, dengan jumlah supaya terlihat mana yang menumpuk tanpa perlu diklik. */
-function KerjaanChip({ label, jumlah, aktif, onClick }: { label: string; jumlah: number; aktif: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={aktif}
-      className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors ${aktif ? 'border-primary bg-primary text-white' : 'border-border bg-white text-slate-600 hover:border-primary/40 hover:text-primary'}`}
-    >
-      {label}
-      <span className={`rounded-full px-1.5 py-0.5 text-[0.65rem] ${aktif ? 'bg-white/20' : 'bg-surface'}`}>{jumlah}</span>
-    </button>
-  )
 }
 
 /**

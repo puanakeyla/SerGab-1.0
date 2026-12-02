@@ -16,6 +16,8 @@ class PengolahanGabahController extends Controller
 {
     public function __construct(private PengolahanStageService $stages) {}
 
+    private const KERJAAN = ['periksa', 'isi', 'draft', 'ditolak'];
+
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -23,6 +25,8 @@ class PengolahanGabahController extends Controller
             'status' => ['sometimes', Rule::in(['draft', 'menunggu_review', 'ditolak', 'selesai', 'dibatalkan'])],
             'current_stage' => ['sometimes', Rule::in(['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'selesai'])],
             'kategori' => ['sometimes', Rule::in(['perlu_tindakan', 'diproses', 'selesai', 'ditolak'])],
+            'kerjaan' => ['sometimes', Rule::in(self::KERJAAN)],
+            'giliran' => ['sometimes', 'boolean'],
             'makloon_user_id' => ['sometimes', 'integer'],
             'gudang_id' => ['sometimes', 'integer'],
             'tanggal_dari' => ['sometimes', 'date'],
@@ -54,11 +58,23 @@ class PengolahanGabahController extends Controller
                 $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], trim($validated['q'])).'%';
                 $q->where(fn (Builder $search) => $search
                     ->where('no_pengolahan', 'like', $like)
+                    ->orWhereHas('makloon', fn (Builder $m) => $m->where('nama_maklon', 'like', $like))
                     ->orWhereHas('lhpk', fn (Builder $lhpk) => $lhpk->where('no_lhpk', 'like', $like)));
             })
+            ->when($request->boolean('giliran'), fn (Builder $q) => $this->stages->filterKerjaan($q, $request->user()))
             ->latest('id');
 
-        return PengolahanGabahResource::collection($query->paginate($validated['per_page'] ?? 20));
+        // Angka chip dihitung dari seluruh hasil filter (alur, cari, giliran), bukan halaman yang terbuka.
+        $hitung = ['semua' => (clone $query)->count()];
+        foreach (self::KERJAAN as $k) {
+            $hitung[$k] = $this->stages->filterKerjaan(clone $query, $request->user(), $k)->count();
+        }
+        if (isset($validated['kerjaan'])) {
+            $this->stages->filterKerjaan($query, $request->user(), $validated['kerjaan']);
+        }
+
+        return PengolahanGabahResource::collection($query->paginate($validated['per_page'] ?? 20))
+            ->additional(['hitung' => $hitung]);
     }
 
     public function show(Request $request, int $id)
