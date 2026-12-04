@@ -14,6 +14,7 @@ import KeuanganPage from './pages/KeuanganPage'
 import AdminUsersPage from './pages/AdminUsersPage'
 import MonitoringPage from './pages/MonitoringPage'
 import RekapPengolahanPage from './pages/RekapPengolahanPage'
+import JaminanMakloonPage from './pages/JaminanMakloonPage'
 import RekapTransaksiPage from './pages/RekapTransaksiPage'
 import AdminAuditLogPage from './pages/AdminAuditLogPage'
 import PengolahanGabahPage from './pages/PengolahanGabahPage'
@@ -35,6 +36,7 @@ const HALAMAN_BERPERAN: Record<string, React.ReactNode> = {
   '/monitoring': <MonitoringPage />,
   '/rekap': <RekapTransaksiPage />,
   '/rekap-pengolahan': <RekapPengolahanPage />,
+  '/operasi/jaminan-makloon': <JaminanMakloonPage />,
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {

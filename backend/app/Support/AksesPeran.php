@@ -24,6 +24,8 @@ class AksesPeran
         '/admin/audit-logs' => ['label' => 'Audit Log', 'roles' => ['admin']],
         '/admin/gudang' => ['label' => 'Data Gudang', 'roles' => ['admin']],
         '/pengolahan-gabah' => ['label' => 'Pengolahan Gabah', 'roles' => ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin']],
+        // Masih memakai data contoh di klien; endpoint-nya belum ada (lihat useJaminanMakloon.ts).
+        '/operasi/jaminan-makloon' => ['label' => 'Jaminan Makloon', 'roles' => ['operasi']],
     ];
 
     /**
@@ -60,6 +62,11 @@ class AksesPeran
             'label' => 'Rekap Sergab',
             'keterangan' => 'Rekap transaksi Serap Gabah yang sudah terkunci',
             'roles' => ['jemput_pangan', 'makloon', 'ub_jastasma', 'pengadaan', 'keuangan', 'admin'],
+        ],
+        '/jaminan-makloon' => [
+            'label' => 'Jaminan Makloon',
+            'keterangan' => 'Jaminan & kapasitas total per makloon (data contoh)',
+            'roles' => ['operasi'],
         ],
         '/rekap-pengolahan' => [
             'label' => 'Rekap Pengolahan',

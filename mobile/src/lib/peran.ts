@@ -40,7 +40,7 @@ export type Akses = {
 
 type DenganAkses = { akses: Akses } | null | undefined;
 
-export const bolehHalaman = (user: DenganAkses, path: '/transaksi' | '/foto' | '/pengolahan-gabah' | '/rekap' | '/rekap-pengolahan') =>
+export const bolehHalaman = (user: DenganAkses, path: '/transaksi' | '/foto' | '/pengolahan-gabah' | '/rekap' | '/rekap-pengolahan' | '/jaminan-makloon') =>
   !!user?.akses.mobile.menu.some((m) => m.path === path);
 
 /** Tombol berperan, mis. boleh(user, 'transaksi.buat'). Kuncinya: AksesPeran::AKSI di backend. */

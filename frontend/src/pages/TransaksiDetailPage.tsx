@@ -15,6 +15,7 @@ import FormHero from '../components/FormHero'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { SkeletonTimeline } from '../components/Skeleton'
 import MakloonCombobox from '../components/MakloonCombobox'
+import PanelJaminanMakloon from '../components/PanelJaminanMakloon'
 import KabupatenSelect from '../components/KabupatenSelect'
 import GabungPoForm from '../components/pengadaan/GabungPoForm'
 import PoInForm from '../components/pengadaan/PoInForm'
@@ -798,6 +799,7 @@ export default function TransaksiDetailPage() {
                     ))}
                     {isRejected && <div className="alert-danger mt-4">Tahap ini ditolak. Perbaiki data pada role terkait lalu kirim ulang.</div>}
                     {showJemputPanganForm && <JemputPanganForm form={jemputPanganForm} setForm={setJemputPanganForm} mutation={simpanJemputPangan} error={jemputPanganError} fotos={fotosJemputPangan} setFotos={setFotosJemputPangan} progress={progressJemputPangan} fotoGagal={fotoJemputPanganGagal} fotoTersimpan={fotoJemputPanganTersimpan} />}
+                    {showMakloonForm && <PanelJaminanMakloon />}
                     {showMakloonForm && (transaksi.skema === 'MPP' ? <MakloonMppForm form={makloonMppForm} setForm={setMakloonMppForm} mutation={simpanMakloon} error={makloonError} fotos={fotosMakloon} setFotos={setFotosMakloon} progress={progressMakloon} fotoGagal={fotoMakloonGagal} fotoTersimpan={fotoMakloonTersimpan} /> : <MakloonTjpForm form={makloonForm} setForm={setMakloonForm} mutation={simpanMakloon} error={makloonError} fotos={fotosMakloon} setFotos={setFotosMakloon} progress={progressMakloon} fotoGagal={fotoMakloonGagal} fotoTersimpan={fotoMakloonTersimpan} />)}
                     {showUbForm && <UbForm form={ubForm} setForm={setUbForm} mutation={simpanUb} error={ubError} fotos={fotosUb} setFotos={setFotosUb} progress={progressUb} fotoGagal={fotoUbGagal} fotoTersimpan={fotoUbTersimpan} />}
 
@@ -805,6 +807,7 @@ export default function TransaksiDetailPage() {
                         sebelum itu tidak ada yang boleh dicatat sebagai hasil timbang. */}
                     {showMakloonTerimaForm && (
                       <div className="mt-4 space-y-4 border-t border-border pt-4">
+                        <PanelJaminanMakloon />
                         <div>
                           <div className="section-title mb-2">Catat hasil bongkar</div>
                           <p className="page-subtitle mb-2">Isi kuantum bongkar dan unggah kedua dokumen, lalu kirim ke UB Jastasma untuk diperiksa.</p>

@@ -3,6 +3,7 @@ import { Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert, Linking, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import FormTahap, { Tombol } from '@/components/FormTahap';
+import PanelJaminanMakloon from '@/components/PanelJaminanMakloon';
 import { api, pesanKegagalan } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { aksiUntuk, FOTO_LABEL, STATUS_LABEL, URUTAN, type DataBlok, type Tahap, type Transaksi } from '@/lib/tahap';
@@ -32,6 +33,7 @@ export default function Detail() {
             </Text>
           </View>
 
+          {aksi?.mode === 'isi' && ['makloon', 'makloon_kirim', 'makloon_terima'].includes(aksi.tahap.role) && <PanelJaminanMakloon />}
           {aksi?.mode === 'isi' && (
             <FormTahap
               key={`${aksi.tahap.role}-${t[aksi.tahap.blok!]?.status ?? 'baru'}-${String(t[aksi.tahap.blok!]?.updated_at ?? '')}`}
