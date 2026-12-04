@@ -188,9 +188,58 @@ class TransaksiController extends Controller
 
         $this->terapkanFilterTerkunci($query, $role);
 
+        $ringkasan = $this->ringkasanRekap($query);
+
         $transaksi = $query->paginate($request->integer('per_page', 100));
 
-        return TransaksiResource::collection($transaksi);
+        return TransaksiResource::collection($transaksi)->additional(['ringkasan' => $ringkasan]);
+    }
+
+    /**
+     * Kartu ringkasan Rekap Transaksi, dihitung di database dari SELURUH baris yang lolos
+     * filter rekap (bukan hanya halaman yang sedang tampil). Kuantum bongkar memakai urutan
+     * sumber yang sama dengan tabel: TJP dari data_makloon_tjp; MPP dari data_makloon_terima,
+     * jatuh ke data_makloon_mpp untuk data lama.
+     */
+    private function ringkasanRekap(Builder $query): array
+    {
+        $ids = (clone $query)->reorder()->select('transaksi.id_transaksi');
+
+        $tjp = '(SELECT MAX(kuantum_bongkar) FROM data_makloon_tjp WHERE transaksi_id = transaksi.id_transaksi)';
+        $mpp = 'COALESCE(
+            (SELECT MAX(kuantum_bongkar) FROM data_makloon_terima WHERE transaksi_id = transaksi.id_transaksi),
+            (SELECT MAX(COALESCE(kuantum_bongkar, kuantum)) FROM data_makloon_mpp WHERE transaksi_id = transaksi.id_transaksi)
+        )';
+
+        $pokok = DB::table('transaksi')
+            ->whereIn('id_transaksi', $ids)
+            ->selectRaw("COUNT(*) as total,
+                SUM(CASE WHEN skema = 'TJP' THEN 1 ELSE 0 END) as tjp,
+                SUM(CASE WHEN skema = 'MPP' THEN 1 ELSE 0 END) as mpp,
+                SUM(CASE WHEN skema = 'TJP' THEN COALESCE($tjp, 0) ELSE 0 END) as kuantum_tjp,
+                SUM(CASE WHEN skema = 'MPP' THEN COALESCE($mpp, 0) ELSE 0 END) as kuantum_mpp")
+            ->first();
+
+        $totalPo = DB::table('po_detail')
+            ->join('data_pengadaan', 'data_pengadaan.id', '=', 'po_detail.data_pengadaan_id')
+            ->whereIn('po_detail.transaksi_id', $ids)
+            ->whereNotNull('data_pengadaan.no_po')
+            ->where('data_pengadaan.status', '<>', 'dibatalkan')
+            ->distinct()
+            ->count('data_pengadaan.no_po');
+
+        $kuantumTjp = round((float) $pokok->kuantum_tjp, 2);
+        $kuantumMpp = round((float) $pokok->kuantum_mpp, 2);
+
+        return [
+            'total_transaksi' => (int) $pokok->total,
+            'total_tjp' => (int) $pokok->tjp,
+            'total_mpp' => (int) $pokok->mpp,
+            'total_po' => $totalPo,
+            'kuantum_tjp' => $kuantumTjp,
+            'kuantum_mpp' => $kuantumMpp,
+            'kuantum_gabungan' => round($kuantumTjp + $kuantumMpp, 2),
+        ];
     }
 
     /**

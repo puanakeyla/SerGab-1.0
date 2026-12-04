@@ -95,6 +95,7 @@ class PengolahanGabahResource extends JsonResource
             'broken_kg' => $lhpk->broken_kg,
             'menir_kg' => $lhpk->menir_kg,
             'katul_kg' => $lhpk->katul_kg,
+            'reject_kg' => $lhpk->reject_kg,
             'foto' => $this->foto($lhpk, 'foto_lhpk'),
             'locked_at' => $lhpk->locked_at,
             'submitted_by' => $lhpk->submittedBy ? ['id' => $lhpk->submittedBy->id, 'username' => $lhpk->submittedBy->username] : null,

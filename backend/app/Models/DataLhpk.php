@@ -25,6 +25,7 @@ class DataLhpk extends Model implements HasMedia
         'broken_kg',
         'menir_kg',
         'katul_kg',
+        'reject_kg',
         'submitted_by',
         'locked_at',
         'locked_by',
@@ -42,6 +43,7 @@ class DataLhpk extends Model implements HasMedia
             'broken_kg' => 'decimal:2',
             'menir_kg' => 'decimal:2',
             'katul_kg' => 'decimal:2',
+            'reject_kg' => 'decimal:2',
         ];
     }
 

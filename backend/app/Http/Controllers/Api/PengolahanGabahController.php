@@ -129,6 +129,7 @@ class PengolahanGabahController extends Controller
             'broken_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'menir_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'katul_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
+            'reject_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             ...self::ATURAN_MAKLOON,
         ]), ['no_lhpk.unique' => 'Nomor LHPK sudah digunakan.']);
 

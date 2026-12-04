@@ -72,6 +72,8 @@ Route::middleware(['auth:sanctum', 'user.aktif', 'idempotency'])->group(function
         // Perbandingan volume antar-makloon adalah alat pengawasan internal BULOG. Tanpa gerbang
         // ini seorang mitra makloon bisa melihat nama & jumlah transaksi seluruh pesaingnya.
         Route::get('/makloon', [MonitoringController::class, 'makloon'])->middleware('role:admin');
+        // Neraca Gabah per Makloon (KF-07): angka seluruh mitra, jadi admin saja.
+        Route::get('/rekap-makloon', [MonitoringController::class, 'rekapMakloon'])->middleware('role:admin');
     });
 
     Route::middleware('role:admin')->prefix('admin')->group(function () {
