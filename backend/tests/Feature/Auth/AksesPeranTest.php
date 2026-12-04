@@ -25,7 +25,7 @@ class AksesPeranTest extends TestCase
         $akses = $this->me('makloon');
 
         $this->assertSame(['/transaksi/baru-mpp', '/rekap'], array_column($akses['web']['menu'], 'path'));
-        $this->assertSame(['/transaksi', '/foto'], array_column($akses['mobile']['menu'], 'path'));
+        $this->assertSame(['/transaksi', '/foto', '/rekap'], array_column($akses['mobile']['menu'], 'path'));
         $this->assertSame(['transaksi.buat', 'foto.unggah'], $akses['aksi']);
     }
 
@@ -35,7 +35,7 @@ class AksesPeranTest extends TestCase
 
         $this->assertContains('/transaksi/baru', $akses['web']['halaman']);
         $this->assertNotContains('/transaksi/baru', array_column($akses['web']['menu'], 'path'));
-        $this->assertSame(['/foto', '/pengolahan-gabah'], array_column($akses['mobile']['menu'], 'path'));
+        $this->assertSame(['/foto', '/pengolahan-gabah', '/rekap', '/rekap-pengolahan'], array_column($akses['mobile']['menu'], 'path'));
         $this->assertNotContains('transaksi.buat', $akses['aksi']);
         $this->assertContains('foto.hapus', $akses['aksi']);
     }

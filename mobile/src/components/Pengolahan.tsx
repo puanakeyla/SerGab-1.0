@@ -202,6 +202,19 @@ export function Tombol({ label, onPress, mati, garis, bahaya, kecil }: { label: 
   </Pressable>;
 }
 
+/** Pilihan pil (Semua / TJP / MPP, Semua / GDG / UBJ) dipakai layar rekap. */
+export function Segmen<T extends string>({ nilai, opsi, pilih }: { nilai: T; opsi: readonly T[]; pilih: (v: T) => void }) {
+  return (
+    <View style={{ flexDirection: 'row', backgroundColor: warna.primaryTint, borderRadius: 10, padding: 4, alignSelf: 'flex-start' }} accessibilityRole="tablist">
+      {opsi.map((o) => (
+        <Pressable key={o} style={[{ paddingVertical: 8, paddingHorizontal: 16, borderRadius: 8 }, nilai === o && { backgroundColor: '#fff' }]} onPress={() => pilih(o)} accessibilityRole="tab" accessibilityState={{ selected: nilai === o }}>
+          <Text style={{ fontWeight: '600', fontSize: 13, color: nilai === o ? warna.primary : warna.teksRedup }}>{o === 'semua' ? 'Semua' : o}</Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+
 export const s = StyleSheet.create({
   layar: { padding: 16, gap: 12 },
   kartu: { backgroundColor: '#fff', borderRadius: 12, padding: 14, gap: 8, borderWidth: 1, borderColor: warna.garis },

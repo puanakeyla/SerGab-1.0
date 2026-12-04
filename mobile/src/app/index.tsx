@@ -104,7 +104,7 @@ export default function Dasbor() {
           </Pressable>
         </Link>
       ))}
-      <Text style={s.redup}>Kelola user, rekap, dan audit log tersedia di versi web.</Text>
+      <Text style={s.redup}>Kelola user dan audit log tersedia di versi web.</Text>
 
       <Pressable style={s.keluar} onPress={logout} accessibilityRole="button">
         <Text style={{ color: warna.primary, fontWeight: '600' }}>Keluar</Text>

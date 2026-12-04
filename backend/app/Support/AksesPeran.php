@@ -19,6 +19,8 @@ class AksesPeran
         '/admin/users' => ['label' => 'Kelola User', 'roles' => ['admin']],
         '/monitoring' => ['label' => 'Monitoring', 'roles' => ['admin']],
         '/rekap' => ['label' => 'Rekap Data', 'roles' => ['jemput_pangan', 'makloon', 'ub_jastasma', 'pengadaan', 'keuangan', 'admin']],
+        // Baca GET /pengolahan-gabah, jadi perannya selaras dengan menu Pengolahan Gabah.
+        '/rekap-pengolahan' => ['label' => 'Rekap Pengolahan', 'roles' => ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin']],
         '/admin/audit-logs' => ['label' => 'Audit Log', 'roles' => ['admin']],
         '/admin/gudang' => ['label' => 'Data Gudang', 'roles' => ['admin']],
         '/pengolahan-gabah' => ['label' => 'Pengolahan Gabah', 'roles' => ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin']],
@@ -34,7 +36,7 @@ class AksesPeran
         '*' => ['/pengadaan', '/keuangan'],
     ];
 
-    /** Menu mobile. Fitur back-office (Kelola User, Audit Log, Rekap) tetap di web. */
+    /** Menu mobile. Fitur back-office (Kelola User, Audit Log) tetap di web. */
     private const MOBILE = [
         '/transaksi' => [
             'label' => 'Antrean Transaksi',
@@ -51,6 +53,17 @@ class AksesPeran
             'label' => 'Pengolahan Gabah',
             'keterangan' => 'Validasi alur Gudang dan UB Jastasma',
             // Selaras dengan middleware role: GET /pengolahan-gabah di routes/api.php.
+            'roles' => ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin'],
+        ],
+        // Dua rekap baca-saja, perannya sama persis dengan menu web.
+        '/rekap' => [
+            'label' => 'Rekap Sergab',
+            'keterangan' => 'Rekap transaksi Serap Gabah yang sudah terkunci',
+            'roles' => ['jemput_pangan', 'makloon', 'ub_jastasma', 'pengadaan', 'keuangan', 'admin'],
+        ],
+        '/rekap-pengolahan' => [
+            'label' => 'Rekap Pengolahan',
+            'keterangan' => 'Rekap GDG & UBJ: HGL, LHPK, rendemen, MO/OUT',
             'roles' => ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin'],
         ],
     ];

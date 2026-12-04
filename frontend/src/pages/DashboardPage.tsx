@@ -16,6 +16,7 @@ import {
 import { inisialMakloon, namaTampilan } from '../lib/namaUser'
 import { SkeletonMakloonGroups, SkeletonTable } from '../components/Skeleton'
 import { KerjaanChip } from '../components/AntreanKerja'
+import RekapMakloonTabel from '../components/RekapMakloonTabel'
 
 type SkemaFilter = 'semua' | 'TJP' | 'MPP'
 type PengadaanTahapFilter = 'semua' | PengadaanTahapId
@@ -308,6 +309,9 @@ export default function DashboardPage() {
           </section>
         </div>
       )}
+
+      {/* Neraca gabah per makloon: kertas kerja admin yang menyatukan Serap Gabah & Pengolahan. */}
+      {role === 'admin' && <div className="mx-auto max-w-[96rem] px-6 py-8"><RekapMakloonTabel /></div>}
 
       {role !== 'admin' && (
       <div className="mx-auto max-w-6xl px-6 py-8">

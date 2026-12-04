@@ -45,6 +45,12 @@ function Navigasi() {
           <Stack.Screen name="mo" options={{ title: 'Gabungkan ke MO' }} />
           <Stack.Screen name="mo-detail" options={{ title: 'Detail MO' }} />
         </Stack.Protected>
+        <Stack.Protected guard={bolehHalaman(user, '/rekap')}>
+          <Stack.Screen name="rekap" options={{ title: 'Rekap Sergab' }} />
+        </Stack.Protected>
+        <Stack.Protected guard={bolehHalaman(user, '/rekap-pengolahan')}>
+          <Stack.Screen name="rekap-pengolahan" options={{ title: 'Rekap Pengolahan' }} />
+        </Stack.Protected>
       </Stack.Protected>
       <Stack.Protected guard={!user}>
         <Stack.Screen name="login" options={{ headerShown: false }} />
