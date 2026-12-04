@@ -24,7 +24,7 @@ class AksesPeran
         '/admin/audit-logs' => ['label' => 'Audit Log', 'roles' => ['admin']],
         '/admin/gudang' => ['label' => 'Data Gudang', 'roles' => ['admin']],
         '/pengolahan-gabah' => ['label' => 'Pengolahan Gabah', 'roles' => ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin']],
-        // Masih memakai data contoh di klien; endpoint-nya belum ada (lihat useJaminanMakloon.ts).
+        // Endpoint: GET/POST /api/operasi/jaminan-makloon, GET /api/jaminan-saya (JaminanMakloonController).
         '/operasi/jaminan-makloon' => ['label' => 'Jaminan Makloon', 'roles' => ['operasi']],
     ];
 

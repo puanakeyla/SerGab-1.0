@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DashboardController;
 use App\Http\Controllers\Api\FotoController;
 use App\Http\Controllers\Api\FotoStreamController;
+use App\Http\Controllers\Api\JaminanMakloonController;
 use App\Http\Controllers\Api\MakloonOptionController;
 use App\Http\Controllers\Api\MoController;
 use App\Http\Controllers\Api\MonitoringController;
@@ -54,6 +55,13 @@ Route::middleware(['auth:sanctum', 'user.aktif', 'idempotency'])->group(function
         ->middleware('role:gudang|ub_jastasma|operasi|pengadaan');
     Route::post('/pengolahan-gabah/{pengolahanGabah}/tolak', [PengolahanGabahController::class, 'tolak'])
         ->middleware('role:gudang|ub_jastasma|operasi|pengadaan');
+
+    // Jaminan & kapasitas makloon: Operasi mengatur, makloon hanya melihat miliknya sendiri.
+    Route::middleware('role:operasi')->group(function () {
+        Route::get('/operasi/jaminan-makloon', [JaminanMakloonController::class, 'index']);
+        Route::post('/operasi/jaminan-makloon', [JaminanMakloonController::class, 'store']);
+    });
+    Route::get('/jaminan-saya', [JaminanMakloonController::class, 'saya'])->middleware('role:makloon');
 
     // MO: Operasi menggabungkan pengolahan dari satu Makloon lalu mengirimnya ke Pengadaan.
     Route::middleware('role:operasi')->group(function () {

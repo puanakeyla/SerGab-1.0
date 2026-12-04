@@ -7,13 +7,18 @@ use App\Models\RiwayatPenolakan;
 use App\Models\Transaksi;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\JaminanMakloonService;
 use App\Services\NotifikasiService;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 
 class TransaksiStageService
 {
-    public function __construct(private AuditLogService $auditLog, private NotifikasiService $notifikasi)
+    public function __construct(
+        private AuditLogService $auditLog,
+        private NotifikasiService $notifikasi,
+        private JaminanMakloonService $jaminan,
+    )
     {
     }
 
@@ -75,6 +80,9 @@ class TransaksiStageService
 
          return DB::transaction(function () use ($record, $data, $transaksi, $actor, $index, $role) {
             $record->fill($data);
+            // Plafon jaminan: hanya saat Kirim (draft bebas), di dalam transaksi supaya kunci
+            // baris jaminannya bertahan sampai data ini tersimpan.
+            $this->jaminan->periksaKiriman($transaksi, $role, $record->kuantum_bongkar);
             $record->transaksi_id = $transaksi->id_transaksi;
             $record->status = 'menunggu_review';
             $record->submitted_by = $actor->id;
