@@ -63,6 +63,8 @@ type DaftarPengolahan = {
 export function usePengolahanGabah(filter: FilterPengolahan) {
   return useQuery({
     queryKey: ['pengolahan-gabah', 'daftar', filter],
+    // Halaman menampilkan galatnya sendiri; toast global tidak perlu.
+    meta: { galatSendiri: true },
     placeholderData: keepPreviousData,
     queryFn: async () => (await api.get<DaftarPengolahan>('/api/pengolahan-gabah', {
       params: { ...filter, giliran: filter.giliran ? 1 : undefined, q: filter.q || undefined },
@@ -73,6 +75,7 @@ export function usePengolahanGabah(filter: FilterPengolahan) {
 export function usePengolahanDetail(id: string | undefined) {
   return useQuery({
     queryKey: ['pengolahan-gabah', id],
+    meta: { galatSendiri: true },
     enabled: !!id,
     queryFn: async () => (await api.get<{ data: PengolahanGabah }>(`/api/pengolahan-gabah/${id}`)).data.data,
   })

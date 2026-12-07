@@ -532,6 +532,7 @@ export default function AdminAuditLogPage() {
   const tanggalTerbalik = !!filter.dari && !!filter.sampai && filter.dari > filter.sampai
 
   const { data, isLoading, isFetching, error } = useQuery({
+    meta: { galatSendiri: true },
     queryKey: ['admin-audit-logs', params],
     enabled: !tanggalTerbalik,
     placeholderData: keepPreviousData,

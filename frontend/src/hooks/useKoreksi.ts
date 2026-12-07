@@ -1,25 +1,24 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ambilJatah, aturJatah, kirimKoreksi } from '../lib/koreksi'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import api from '../lib/api'
 
-export function useJatahKoreksi(userId: number | undefined) {
-  return useQuery({ queryKey: ['jatah-koreksi', userId], enabled: !!userId, queryFn: () => ambilJatah(userId!) })
-}
-
+/** Admin mengatur jatah koreksi satu petugas (0-99). */
 export function useAturJatah() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ userId, jatah }: { userId: number; jatah: number }) => aturJatah(userId, jatah),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['jatah-koreksi'] }),
+    mutationFn: ({ userId, jatah }: { userId: number; jatah: number }) =>
+      api.patch(`/api/admin/users/${userId}/akses-edit`, { kuota_koreksi: jatah }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin-users'] }),
   })
 }
 
-/** `body` (field koreksi) belum dikirim selama data contoh; disimpan di sini supaya kontraknya jelas. */
+/** Simpan koreksi data terkunci. Mengembalikan sisa jatah dari server. */
 export function useKoreksiPengolahan() {
   const qc = useQueryClient()
   return useMutation({
-    mutationFn: ({ userId, alasan }: { pengolahanId: number; userId: number; body: Record<string, unknown>; alasan: string }) => kirimKoreksi(userId, alasan),
+    mutationFn: async ({ pengolahanId, body, alasan }: { pengolahanId: number; body: Record<string, unknown>; alasan: string }) =>
+      (await api.patch<{ kuota_koreksi: number }>(`/api/pengolahan-gabah/${pengolahanId}/koreksi`, { ...body, alasan })).data.kuota_koreksi,
     onSuccess: () => {
-      void qc.invalidateQueries({ queryKey: ['jatah-koreksi'] })
+      void qc.invalidateQueries({ queryKey: ['me'] })
       void qc.invalidateQueries({ queryKey: ['pengolahan-gabah'] })
     },
   })

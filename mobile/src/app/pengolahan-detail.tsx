@@ -10,7 +10,7 @@ import {
 import { api, pesanKegagalan } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { bacaDraft, hapusBerkas, hapusDraft, simpanDraft } from '@/lib/draftPengolahan';
-import { ambilJatah, DATA_MILIK, kirimKoreksi, KOREKSI_DATA_CONTOH } from '@/lib/koreksi';
+import { ambilJatah, DATA_MILIK, kirimKoreksi } from '@/lib/koreksi';
 import { ambilFoto, folderDraft, IzinDitolak, kompres } from '@/lib/foto';
 import { useApi } from '@/lib/useApi';
 import { warna } from '@/theme';
@@ -103,7 +103,7 @@ export default function PengolahanDetail() {
                 )}
                 {/* Koreksi hanya untuk pengolahan selesai, di tahap milik petugas yang login (kontrak API #9). */}
                 {p.status === 'selesai' && t.tahap === user.role.nama_role && DATA_MILIK[t.tahap] && (
-                  <PanelKoreksi p={p} jenis={DATA_MILIK[t.tahap]} userId={user.id} onBerubah={muatUlang} />
+                  <PanelKoreksi p={p} jenis={DATA_MILIK[t.tahap]} onBerubah={muatUlang} />
                 )}
                 {aktif && isiJenis && (
                   <FormIsi key={`${p.id}-${p.status}`} p={p} jenis={isiJenis} userId={user.id} onBerubah={muatUlang} />
@@ -328,7 +328,7 @@ function FormIsi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: 'hgl' 
 }
 
 /** Koreksi data terkunci milik petugas. Tiap koreksi tersimpan memakai satu jatah dari Admin. */
-function PanelKoreksi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: 'hgl' | 'lhpk'; userId: number; onBerubah: () => void }) {
+function PanelKoreksi({ p, jenis, onBerubah }: { p: Pengolahan; jenis: 'hgl' | 'lhpk'; onBerubah: () => void }) {
   const [sisa, setSisa] = useState<number | null>(null);
   const [form, setForm] = useState<Fields | null>(null);
   const [alasan, setAlasan] = useState('');
@@ -337,12 +337,13 @@ function PanelKoreksi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: '
   const awal = isianAwal(p, jenis);
   const berubah = form ? Object.keys(form).filter((k) => form[k] !== (awal[k] ?? '')).length : 0;
 
-  useEffect(() => { void ambilJatah(userId).then(setSisa); }, [userId]);
+  useEffect(() => { ambilJatah().then(setSisa).catch(() => setSisa(0)); }, []);
 
   async function simpan() {
     setProses(true);
     try {
-      const baru = await kirimKoreksi(userId, alasan);
+      if (!form) return;
+      const baru = await kirimKoreksi(p.id, bodyTahap(jenis, form), alasan);
       setSisa(baru);
       setForm(null);
       setAlasan('');
@@ -368,7 +369,6 @@ function PanelKoreksi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: '
           <Text style={[gaya.jatahAngka, habis && { color: warna.danger }]}>{sisa ?? '…'}</Text>
         </View>
       </View>
-      {KOREKSI_DATA_CONTOH && <Text style={[s.redup, { color: '#8A5A10' }]}>Data contoh: koreksi belum dikirim ke server.</Text>}
       {habis && <Text style={s.error}>Jatah koreksi habis. Minta Admin menambah jatah Anda.</Text>}
       {!form && !habis && <Tombol label={`Koreksi data ${label}`} mati={sisa === null} onPress={() => setForm(awal)} />}
       {form && (

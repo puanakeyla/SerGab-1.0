@@ -1,6 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { Toaster } from 'sonner'
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { toast, Toaster } from 'sonner'
+import ErrorBoundary from './components/ErrorBoundary'
+import { pesanGalat, statusGalat } from './lib/apiError'
 import { AuthProvider, useAuth } from './hooks/useAuth'
 import LoginPage from './pages/LoginPage'
 import LandingPage from './pages/LandingPage'
@@ -22,7 +24,33 @@ import PengolahanGabahDetailPage from './pages/PengolahanGabahDetailPage'
 import AdminGudangPage from './pages/AdminGudangPage'
 import NotifikasiPage from './pages/NotifikasiPage'
 
-const queryClient = new QueryClient()
+/**
+ * Penanganan galat global. Setiap query/mutation yang gagal memunculkan toast berisi pesan yang bisa
+ * dibaca, kecuali: 401 (interceptor sudah mengarahkan ke login), sedang offline (ada pita offline),
+ * mutation yang punya onError sendiri, atau yang memasang meta { galatSendiri: true } karena sudah
+ * menampilkan galatnya di halaman.
+ */
+function toastGalat(err: unknown) {
+  if (statusGalat(err) === 401 || !navigator.onLine) return
+  toast.error(pesanGalat(err))
+}
+
+const queryClient = new QueryClient({
+  queryCache: new QueryCache({
+    onError: (err, query) => {
+      if (!query.meta?.galatSendiri) toastGalat(err)
+    },
+  }),
+  mutationCache: new MutationCache({
+    onError: (err, _vars, _ctx, mutation) => {
+      if (!mutation.options.onError && !mutation.meta?.galatSendiri) toastGalat(err)
+    },
+  }),
+  defaultOptions: {
+    // Galat 4xx (akses, tidak ditemukan, validasi) tidak akan sembuh dengan mengulang.
+    queries: { retry: (gagal, err) => gagal < 2 && !((statusGalat(err) ?? 0) >= 400 && (statusGalat(err) ?? 0) < 500) },
+  },
+})
 
 // Halaman yang aksesnya dibatasi per role; daftar role-nya dari backend (user.akses.web.halaman).
 const HALAMAN_BERPERAN: Record<string, React.ReactNode> = {
@@ -89,6 +117,7 @@ export function AppRoutes() {
 
 export default function App() {
   return (
+    <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <BrowserRouter>
@@ -101,5 +130,6 @@ export default function App() {
         />
       </AuthProvider>
     </QueryClientProvider>
+    </ErrorBoundary>
   )
 }

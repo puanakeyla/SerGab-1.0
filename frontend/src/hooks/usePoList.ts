@@ -49,6 +49,8 @@ export type PoItem = {
 export function usePoList(page = 1, perPage = 20, search = '', enabled = true) {
   return useQuery({
     queryKey: ['po-list', page, perPage, search],
+    // Pengadaan & Keuangan menampilkan galatnya sendiri (LoadError).
+    meta: { galatSendiri: true },
     enabled,
     queryFn: async () => {
       // /api/po memakai ResourceCollection, sama seperti /api/transaksi:

@@ -1,5 +1,5 @@
 // Klien HTTP (lib/api.ts): header, token, Idempotency-Key, dan pesan galat untuk pengguna.
-import { api, ApiError, BASE_URL, pesanKegagalan, setOnUnauthorized, setToken } from '@/lib/api';
+import { api, ApiError, BASE_URL, GalatJaringan, pesanKegagalan, setOnUnauthorized, setToken } from '@/lib/api';
 
 jest.mock('expo-crypto', () => ({ randomUUID: () => 'uuid-acak' }));
 
@@ -74,6 +74,22 @@ describe('api()', () => {
     expect(keluar).toHaveBeenCalledTimes(1);
   });
 
+  test('fetch gagal (sinyal putus) jadi GalatJaringan, bisa dikenali antrean unggah', async () => {
+    (globalThis.fetch as jest.Mock).mockRejectedValueOnce(new TypeError('Network request failed'));
+    await expect(api('/me')).rejects.toMatchObject({ jenis: 'putus' });
+  });
+
+  test('server diam melewati batas waktu jadi GalatJaringan waktu_habis', async () => {
+    jest.useFakeTimers();
+    (globalThis.fetch as jest.Mock).mockImplementationOnce((_url, init: RequestInit) => new Promise((_ok, gagal) => {
+      init.signal!.addEventListener('abort', () => gagal(new Error('Aborted')));
+    }));
+    const janji = api('/me');
+    jest.advanceTimersByTime(30_000);
+    await expect(janji).rejects.toMatchObject({ jenis: 'waktu_habis' });
+    jest.useRealTimers();
+  });
+
   test('401 tanpa token (mis. login gagal) tidak memanggil onUnauthorized', async () => {
     const keluar = jest.fn();
     setOnUnauthorized(keluar);
@@ -91,6 +107,12 @@ describe('pesanKegagalan()', () => {
     ['500', new ApiError(500, {}), 'Server sedang bermasalah. Coba lagi beberapa saat lagi.'],
     ['404', new ApiError(404, { message: 'Tidak ditemukan' }), 'Tidak ditemukan'],
     ['jaringan putus', new TypeError('Network request failed'), 'Tidak bisa terhubung ke server. Periksa koneksi internet.'],
+    ['403 bawaan Laravel', new ApiError(403, { message: 'This action is unauthorized.' }), 'Akun Anda tidak punya akses ke data ini. Hubungi admin bila seharusnya punya.'],
+    ['403 pesan backend', new ApiError(403, { message: 'Hanya Operasi yang boleh.' }), 'Hanya Operasi yang boleh.'],
+    ['404 bawaan Laravel', new ApiError(404, { message: 'No query results for model.' }), 'Data tidak ditemukan atau sudah dihapus.'],
+    ['429', new ApiError(429, {}), 'Terlalu banyak permintaan. Tunggu sebentar lalu coba lagi.'],
+    ['waktu habis', new GalatJaringan('waktu_habis'), 'Server terlalu lama menjawab. Periksa sinyal lalu coba lagi.'],
+    ['galat kode sendiri', new Error('Izin kamera ditolak.'), 'Izin kamera ditolak.'],
   ])('%s', (_nama, galat, pesan) => {
     expect(pesanKegagalan(galat)).toBe(pesan);
   });

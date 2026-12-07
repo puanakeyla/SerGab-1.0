@@ -28,6 +28,7 @@ export default function AdminGudangPage() {
   const [hapusTarget, setHapusTarget] = useState<Gudang | null>(null)
 
   const daftar = useQuery({
+    meta: { galatSendiri: true },
     queryKey: ['admin-gudang', filter],
     queryFn: async () => (await api.get<{ data: Gudang[] }>('/api/admin/gudang', { params: filter ? { aktif: filter } : {} })).data.data,
   })

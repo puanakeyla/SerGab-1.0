@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, Pressable, RefreshControl, ScrollView, Text, TextInput, View } from 'react-native';
 import { s, Tombol } from '@/components/Pengolahan';
-import { ambilJaminan, DATA_CONTOH, kgTeks, rpTeks, simpanJaminan, type JaminanMakloonItem } from '@/lib/jaminanMakloon';
+import { pesanKegagalan } from '@/lib/api';
+import { ambilJaminan, kgTeks, rpTeks, simpanJaminan, type JaminanMakloonItem } from '@/lib/jaminanMakloon';
 import { warna } from '@/theme';
 
 type Form = { id: number | null; bentuk: string; rp: string; kapasitas: string };
@@ -16,11 +17,18 @@ export default function JaminanMakloon() {
   const [form, setForm] = useState<Form>(FORM_AWAL);
   const [peringatan, setPeringatan] = useState<string | null>(null);
   const [menyimpan, setMenyimpan] = useState(false);
+  const [galat, setGalat] = useState<string | null>(null);
 
   const muat = useCallback(async () => {
     setLoading(true);
-    setData(await ambilJaminan());
-    setLoading(false);
+    try {
+      setData(await ambilJaminan());
+      setGalat(null);
+    } catch (e) {
+      setGalat(pesanKegagalan(e));
+    } finally {
+      setLoading(false);
+    }
   }, []);
   useEffect(() => { void muat(); }, [muat]);
 
@@ -40,12 +48,12 @@ export default function JaminanMakloon() {
     if (!form.id) return;
     setMenyimpan(true);
     try {
-      const item = await simpanJaminan({ makloon_user_id: form.id, bentuk_jaminan: form.bentuk.trim() || null, jaminan_rp: Number(form.rp), kapasitas_total_kg: Number(form.kapasitas) });
+      await simpanJaminan({ makloon_user_id: form.id, bentuk_jaminan: form.bentuk.trim() || null, jaminan_rp: Number(form.rp), kapasitas_total_kg: Number(form.kapasitas) });
       setForm(FORM_AWAL);
       await muat();
-      Alert.alert('Tersimpan', `Jaminan ${item.nama_maklon} tersimpan.`);
+      Alert.alert('Tersimpan', `Jaminan ${terpilih?.nama_maklon ?? 'makloon'} tersimpan.`);
     } catch (e) {
-      Alert.alert('Gagal menyimpan jaminan', e instanceof Error ? e.message : String(e));
+      Alert.alert('Gagal menyimpan jaminan', pesanKegagalan(e));
     } finally {
       setMenyimpan(false);
     }
@@ -73,7 +81,7 @@ export default function JaminanMakloon() {
         <Text style={s.judul}>Jaminan & Kapasitas Makloon</Text>
         <Text style={s.redup}>Kiriman makloon tertahan kalau gabah di tangannya melewati kapasitas total.</Text>
       </View>
-      {DATA_CONTOH && <Text style={[s.error, { backgroundColor: '#FBF3E2', color: '#8A6A1E' }]}>Data contoh: belum tersambung ke server, perubahan hilang saat aplikasi ditutup.</Text>}
+      {galat && <Text style={s.error}>{galat}</Text>}
 
       <View style={s.kartu}>
         <Text style={s.subjudul}>{terpilih ? `Atur jaminan · ${terpilih.nama_maklon}` : 'Input jaminan'}</Text>

@@ -2,23 +2,23 @@ import { useState } from 'react'
 import { toast } from 'sonner'
 import ConfirmDialog from '../ConfirmDialog'
 import { HglFields, LhpkFields } from '../PengolahanFields'
-import { useJatahKoreksi, useKoreksiPengolahan } from '../../hooks/useKoreksi'
+import { useAuth } from '../../hooks/useAuth'
+import { useKoreksiPengolahan } from '../../hooks/useKoreksi'
 import type { PengolahanGabah } from '../../hooks/usePengolahanGabah'
 import { apiErrorMessage } from '../../lib/apiError'
-import { KOREKSI_DATA_CONTOH } from '../../lib/koreksi'
 import { bodyHgl, bodyLhpk, hglDari, lhpkDari, type FormFields } from '../../lib/pengolahan'
 
 /** Koreksi data milik petugas pada pengolahan yang sudah selesai & terkunci. Satu simpan = satu jatah. */
-export default function KoreksiPanel({ p, jenis, userId }: { p: PengolahanGabah; jenis: 'hgl' | 'lhpk'; userId: number }) {
-  const jatah = useJatahKoreksi(userId)
+export default function KoreksiPanel({ p, jenis }: { p: PengolahanGabah; jenis: 'hgl' | 'lhpk' }) {
+  const { user, isLoading } = useAuth()
   const koreksi = useKoreksiPengolahan()
   const awal = () => (jenis === 'hgl' ? hglDari(p) : lhpkDari(p))
   const [form, setForm] = useState<FormFields | null>(null)
   const [alasan, setAlasan] = useState('')
   const [konfirmasi, setKonfirmasi] = useState(false)
 
-  const sisa = jatah.data ?? 0
-  const habis = !jatah.isLoading && sisa <= 0
+  const sisa = user?.kuota_koreksi ?? 0
+  const habis = !isLoading && sisa <= 0
   const label = jenis === 'hgl' ? 'HGL' : 'LHPK'
   const berubah = form ? Object.entries(form).filter(([k, v]) => (awal()[k] ?? '') !== v).map(([k]) => k) : []
 
@@ -38,11 +38,10 @@ export default function KoreksiPanel({ p, jenis, userId }: { p: PengolahanGabah;
         </div>
         <div className={`flex items-center gap-2 rounded-lg border px-3 py-1.5 ${habis ? 'border-danger/30 bg-danger-bg text-danger' : 'border-primary/20 bg-white text-primary-dark'}`}>
           <span className="text-[0.65rem] font-bold uppercase tracking-wide">Sisa jatah</span>
-          <span className="text-lg font-black tabular-nums">{jatah.isLoading ? '…' : sisa}</span>
+          <span className="text-lg font-black tabular-nums">{isLoading ? '…' : sisa}</span>
         </div>
       </div>
 
-      {KOREKSI_DATA_CONTOH && <p className="mt-3 rounded-md bg-warning-bg px-3 py-2 text-xs text-warning">Data contoh: jatah disimpan di browser dan koreksi belum dikirim ke server.</p>}
       {habis && <p className="mt-3 text-sm text-danger">Jatah koreksi Anda habis. Minta Admin menambah jatah di Kelola User.</p>}
 
       {!form && !habis && (
@@ -81,7 +80,7 @@ export default function KoreksiPanel({ p, jenis, userId }: { p: PengolahanGabah;
         error={koreksi.error ? apiErrorMessage(koreksi.error, 'Gagal menyimpan koreksi.') : null}
         onCancel={() => setKonfirmasi(false)}
         onConfirm={() => form && koreksi.mutate(
-          { pengolahanId: p.id, userId, body: jenis === 'hgl' ? bodyHgl(form) : bodyLhpk(form), alasan: alasan.trim() },
+          { pengolahanId: p.id, body: jenis === 'hgl' ? bodyHgl(form) : bodyLhpk(form), alasan: alasan.trim() },
           {
             onSuccess: (baru) => {
               toast.success(`Koreksi tersimpan. Sisa jatah ${baru}.`)

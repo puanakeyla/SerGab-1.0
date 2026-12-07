@@ -76,6 +76,7 @@ export default function PengolahanGabahPage() {
   const buatForm = role === 'gudang' || role === 'ub_jastasma'
   // Gudang aktif dari master Data Gudang (admin).
   const opsiGudang = useQuery({
+    meta: { galatSendiri: true },
     queryKey: ['gudang-options'],
     enabled: buatForm,
     queryFn: async () => (await api.get<{ data: GudangOpsi[] }>('/api/gudang-options')).data.data,

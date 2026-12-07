@@ -20,6 +20,8 @@ type User = {
   kabupaten: string | null
   /** Diisi admin lewat Kelola User saat user perlu memperbaiki datanya yang sudah terkunci. */
   akses_edit_dibuka_at: string | null
+  /** Sisa jatah koreksi data terkunci (Gudang/UB Jastasma), diatur Admin. */
+  kuota_koreksi?: number
   role: Role
   akses: Akses
 }

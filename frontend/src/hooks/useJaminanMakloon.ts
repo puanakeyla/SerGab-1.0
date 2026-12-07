@@ -1,8 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ambilJaminanDummy, jaminanSayaDummy, simpanJaminanDummy } from '../lib/jaminanMakloonDummy'
+import api from '../lib/api'
 
-// Kontrak data sama dengan API Konekto Bulog (JaminanMakloonController), supaya menyambungkan
-// ke backend nanti cukup mengganti isi queryFn/mutationFn di bawah.
+// Kontrak: App\Http\Controllers\Api\JaminanMakloonController. Pantauan plafon dihitung server.
 
 export type JaminanMakloonItem = {
   makloon_user_id: number
@@ -43,21 +42,25 @@ export type JaminanSaya = {
   sisa_dapat_diinput_kg: number
 }
 
-/** true selama halaman masih memakai data contoh; dipakai untuk memasang pita peringatan. */
-export const JAMINAN_DATA_CONTOH = true
-
 export function useJaminanSaya() {
-  return useQuery({ queryKey: ['jaminan-saya'], queryFn: jaminanSayaDummy })
+  return useQuery({
+    queryKey: ['jaminan-saya'],
+    queryFn: async () => (await api.get<{ data: JaminanSaya | null }>('/api/jaminan-saya')).data.data,
+  })
 }
 
 export function useJaminanMakloon(q = '') {
-  return useQuery({ queryKey: ['jaminan-makloon', q], queryFn: () => ambilJaminanDummy(q) })
+  return useQuery({
+    queryKey: ['jaminan-makloon', q],
+    queryFn: async () => (await api.get<{ data: JaminanMakloonItem[] }>('/api/operasi/jaminan-makloon', { params: { q: q || undefined } })).data.data,
+  })
 }
 
 export function useSimpanJaminanMakloon() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: simpanJaminanDummy,
+    mutationFn: async (payload: SimpanJaminanMakloonPayload) =>
+      (await api.post<{ data: NonNullable<JaminanMakloonItem['jaminan']> }>('/api/operasi/jaminan-makloon', payload)).data.data,
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['jaminan-makloon'] })
       void queryClient.invalidateQueries({ queryKey: ['jaminan-saya'] })

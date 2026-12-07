@@ -2,7 +2,8 @@
 // otomatis hanya berjalan untuk role yang punya aksi foto.unggah.
 import { Text } from 'react-native';
 import { renderRouter, screen } from 'expo-router/testing-library';
-import RootLayout from '@/app/_layout';
+import { fireEvent, render } from '@testing-library/react-native';
+import RootLayout, { ErrorBoundary } from '@/app/_layout';
 import { useAuth } from '@/lib/auth';
 import { useUnggahOtomatis } from '@/lib/foto';
 
@@ -12,6 +13,7 @@ jest.mock('@/lib/auth', () => ({
 }));
 jest.mock('@/lib/foto', () => ({ useUnggahOtomatis: jest.fn() }));
 jest.mock('@/components/LoncengNotifikasi', () => () => null);
+jest.mock('expo-network', () => ({ useNetworkState: () => ({ isConnected: true, isInternetReachable: true }) }));
 
 const layar = (nama: string) => () => <Text>Layar {nama}</Text>;
 const RUTE = {
@@ -54,5 +56,16 @@ describe('Root layout', () => {
     await renderRouter(RUTE, { initialUrl: '/transaksi' });
     expect(screen.queryByText('Layar antrean')).toBeNull();
     expect(useUnggahOtomatis).toHaveBeenCalledWith(null);
+  });
+});
+
+describe('ErrorBoundary global', () => {
+  test('menampilkan pesan galat dan tombol Coba lagi memanggil retry', async () => {
+    const retry = jest.fn(async () => {});
+    const layar = await render(<ErrorBoundary error={new Error('data.map is not a function')} retry={retry} />);
+    expect(layar.getByText('Layar ini mengalami gangguan')).toBeOnTheScreen();
+    expect(layar.getByText('data.map is not a function')).toBeOnTheScreen();
+    fireEvent.press(layar.getByRole('button', { name: 'Coba lagi' }));
+    expect(retry).toHaveBeenCalled();
   });
 });

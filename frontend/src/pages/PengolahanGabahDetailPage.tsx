@@ -194,7 +194,7 @@ export default function PengolahanGabahDetailPage() {
                   {t.tahap === 'pengadaan' && p.mo_id && t.status !== 'belum' && <div className="border-t border-border px-5 py-4"><MoPengadaanPanel moId={p.mo_id} onChanged={segarkan} /></div>}
 
                   {/* Koreksi hanya untuk pengolahan selesai, di tahap milik petugas yang login (kontrak API #9). */}
-                  {user && p.status === 'selesai' && t.tahap === role && DATA_MILIK[role] && <KoreksiPanel p={p} jenis={DATA_MILIK[role]} userId={user.id} />}
+                  {user && p.status === 'selesai' && t.tahap === role && DATA_MILIK[role] && <KoreksiPanel p={p} jenis={DATA_MILIK[role]} />}
 
                   {isiMo && <div className="border-t border-border px-5 py-4"><GabungMoForm p={p} onChanged={segarkan} /></div>}
 

@@ -9,8 +9,8 @@ import { Skeleton } from '../components/Skeleton'
 import ConfirmDialog from '../components/ConfirmDialog'
 import FormHero from '../components/FormHero'
 import KabupatenSelect from '../components/KabupatenSelect'
-import { useAturJatah, useJatahKoreksi } from '../hooks/useKoreksi'
-import { DATA_MILIK, JATAH_MAKS, jatahValid, KOREKSI_DATA_CONTOH } from '../lib/koreksi'
+import { useAturJatah } from '../hooks/useKoreksi'
+import { DATA_MILIK, JATAH_MAKS, jatahValid } from '../lib/koreksi'
 
 type ImportResult = {
   created: number
@@ -125,8 +125,6 @@ export default function AdminUsersPage() {
             </div>
             <button type="button" className="btn btn-primary ml-auto h-10" onClick={() => setDialog({ jenis: 'akun', target: null })}>+ Tambah akun</button>
           </div>
-
-          {KOREKSI_DATA_CONTOH && <p className="border-b border-border bg-warning-bg px-6 py-2 text-xs text-warning">Kolom jatah koreksi masih data contoh: belum tersambung ke server dan hilang saat halaman dimuat ulang.</p>}
 
           <div className="overflow-x-auto">
             <table className="w-full min-w-[960px] text-sm">
@@ -481,10 +479,9 @@ function ImportMakloon({ onSelesai }: { onSelesai: () => void }) {
 
 /** Admin mengisi jatah koreksi petugas (0-99). Tombol Simpan muncul bila nilai berubah. */
 function JatahKoreksiCell({ target }: { target: AdminUser }) {
-  const jatah = useJatahKoreksi(target.id)
   const atur = useAturJatah()
   const [isian, setIsian] = useState<string | null>(null)
-  const nilai = isian ?? String(jatah.data ?? '')
+  const nilai = isian ?? String(target.kuota_koreksi ?? 0)
   const angka = jatahValid(nilai)
   const ubah = (n: number) => setIsian(String(Math.min(JATAH_MAKS, Math.max(0, n))))
   const simpan = () => angka !== null && atur.mutate({ userId: target.id, jatah: angka }, {
@@ -510,7 +507,7 @@ function JatahKoreksiCell({ target }: { target: AdminUser }) {
         />
         <button type="button" className="px-2 py-1 text-sm font-bold text-primary-dark hover:bg-primary-tint disabled:opacity-40" disabled={angka === JATAH_MAKS} onClick={() => ubah((angka ?? 0) + 1)} aria-label={`Tambah jatah ${target.username}`}>+</button>
       </div>
-      {isian !== null && angka !== jatah.data && (
+      {isian !== null && angka !== (target.kuota_koreksi ?? 0) && (
         <button type="button" className="rounded-lg bg-primary px-2.5 py-1 text-xs font-bold text-white disabled:opacity-50" disabled={angka === null || atur.isPending} onClick={simpan}>Simpan</button>
       )}
     </div>

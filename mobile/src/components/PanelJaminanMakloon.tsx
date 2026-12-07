@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { Text, View } from 'react-native';
 import { s } from '@/components/Pengolahan';
-import { DATA_CONTOH, jaminanSaya, kgTeks, type JaminanMakloonItem } from '@/lib/jaminanMakloon';
+import { jaminanSaya, kgTeks, type JaminanSaya } from '@/lib/jaminanMakloon';
 import { warna } from '@/theme';
 
 /** Aturan jaminan dari Operasi, baca-saja, di atas form tahap Makloon (sama dengan web). */
 export default function PanelJaminanMakloon() {
-  const [item, setItem] = useState<JaminanMakloonItem | null>(null);
-  useEffect(() => { void jaminanSaya().then(setItem); }, []);
+  const [item, setItem] = useState<JaminanSaya | null>(null);
+  // Panel pelengkap: gagal muat cukup disembunyikan, form di bawahnya tetap bisa dipakai.
+  useEffect(() => { jaminanSaya().then(setItem).catch(() => setItem(null)); }, []);
   if (!item?.jaminan) return null;
   const j = item.jaminan;
   const p = item.pantauan;
@@ -21,7 +22,7 @@ export default function PanelJaminanMakloon() {
   ];
   return (
     <View style={[s.kartu, { backgroundColor: warna.primaryTint }]}>
-      <Text style={s.subjudul}>Aturan jaminan dari Operasi{DATA_CONTOH ? ' (data contoh)' : ''}</Text>
+      <Text style={s.subjudul}>Aturan jaminan dari Operasi</Text>
       {baris.map(([label, nilai, w]) => (
         <View key={label} style={s.ringkasBaris}>
           <Text style={s.label}>{label}</Text>

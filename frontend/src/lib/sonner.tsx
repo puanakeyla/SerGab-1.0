@@ -29,6 +29,8 @@ function removeToast(id: number) {
 }
 
 function addToast(kind: ToastKind, message: ReactNode) {
+  // Galat yang sama dari beberapa permintaan sekaligus cukup tampil sekali.
+  if (items.some((item) => item.kind === kind && item.message === message)) return
   const id = nextId++
   items = [{ id, kind, message }, ...items].slice(0, 5)
   notify()

@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import AngkaInput from '../components/AngkaInput'
 import ConfirmDialog from '../components/ConfirmDialog'
 import { apiErrorMessage } from '../lib/apiError'
-import { JAMINAN_DATA_CONTOH, useJaminanMakloon, useSimpanJaminanMakloon } from '../hooks/useJaminanMakloon'
+import { useJaminanMakloon, useSimpanJaminanMakloon } from '../hooks/useJaminanMakloon'
 
 const formatKg = (value: number) => `${new Intl.NumberFormat('id-ID').format(Math.round(value))} kg`
 const formatRp = (value: number) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(value)
@@ -58,10 +58,10 @@ export default function JaminanMakloonPage() {
       jaminan_rp: Number(form.jaminan_rp),
       kapasitas_total_kg: Number(form.kapasitas_total_kg),
     }, {
-      onSuccess: (item) => {
+      onSuccess: () => {
         setWarning(null)
         setForm(formAwal)
-        toast.success(`Jaminan ${item.nama_maklon} tersimpan.`)
+        toast.success(`Jaminan ${terpilih?.nama_maklon ?? 'makloon'} tersimpan.`)
       },
       onError: (err) => toast.error(apiErrorMessage(err, 'Gagal menyimpan jaminan makloon.')),
     })
@@ -74,10 +74,6 @@ export default function JaminanMakloonPage() {
         <h1 className="section-title mt-1">Jaminan & Kapasitas Makloon</h1>
         <p className="page-subtitle">Atur bentuk jaminan dan kapasitas total untuk makloon aktif. Kiriman makloon tertahan kalau gabah di tangannya melewati kapasitas.</p>
       </div>
-
-      {JAMINAN_DATA_CONTOH && (
-        <div className="alert-warning"><strong>Data contoh.</strong> Halaman ini belum tersambung ke server: angka di bawah fiktif dan perubahan hilang saat halaman dimuat ulang.</div>
-      )}
 
       <div className="grid gap-6 lg:grid-cols-[22rem_1fr]">
         <form className="panel panel-pad h-fit space-y-4" onSubmit={(e) => { e.preventDefault(); simpan() }}>

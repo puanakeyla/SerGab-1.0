@@ -1,12 +1,17 @@
 import { ambilJatah, kirimKoreksi } from '@/lib/koreksi';
+import { api } from '@/lib/api';
+
+jest.mock('@/lib/api', () => ({ api: jest.fn() }));
+const apiMock = api as jest.Mock;
 
 describe('koreksi', () => {
-  test('jatah berkurang satu per koreksi sampai habis', async () => {
-    expect(await ambilJatah(1)).toBe(3);
-    expect(await kirimKoreksi(1, 'salah ketik kg')).toBe(2);
-    expect(await kirimKoreksi(1, 'salah ketik kg')).toBe(1);
-    expect(await kirimKoreksi(1, 'salah ketik kg')).toBe(0);
-    await expect(kirimKoreksi(1, 'salah ketik kg')).rejects.toThrow(/habis/);
-    await expect(kirimKoreksi(2, 'abc')).rejects.toThrow(/minimal 5/);
+  test('jatah dibaca dari /me, koreksi dikirim dengan alasan dan mengembalikan sisa', async () => {
+    apiMock.mockResolvedValueOnce({ user: { kuota_koreksi: 2 } });
+    expect(await ambilJatah()).toBe(2);
+    expect(apiMock).toHaveBeenLastCalledWith('/me');
+
+    apiMock.mockResolvedValueOnce({ data: {}, kuota_koreksi: 1 });
+    expect(await kirimKoreksi(9, { hgl_kg: 120 }, ' salah ketik ')).toBe(1);
+    expect(apiMock).toHaveBeenLastCalledWith('/pengolahan-gabah/9/koreksi', { method: 'PATCH', body: { hgl_kg: 120, alasan: 'salah ketik' } });
   });
 });

@@ -1,4 +1,4 @@
-import { JAMINAN_DATA_CONTOH, useJaminanSaya } from '../hooks/useJaminanMakloon'
+import { useJaminanSaya } from '../hooks/useJaminanMakloon'
 
 const kg = (value: number) => `${new Intl.NumberFormat('id-ID').format(Math.round(value))} kg`
 
@@ -13,7 +13,7 @@ export default function PanelJaminanMakloon() {
 
   return (
     <div className="mt-4 rounded-lg border border-border bg-primary-tint/40 p-4 text-sm">
-      <div className="section-title mb-3">Aturan jaminan dari Operasi{JAMINAN_DATA_CONTOH && <span className="ml-2 align-middle text-xs font-semibold text-accent">(data contoh)</span>}</div>
+      <div className="section-title mb-3">Aturan jaminan dari Operasi</div>
       <dl className="grid gap-x-6 gap-y-2 @md:grid-cols-2">
         <Baris label="Bentuk jaminan" nilai={data.bentuk_jaminan || '-'} />
         <Baris label="Kapasitas total" nilai={kg(data.kapasitas_total_kg)} />

@@ -87,7 +87,7 @@ function tampil(k: Kolom, p: PengolahanGabah) {
 const kgTotal = (rows: PengolahanGabah[]) => rows.reduce((n, p) => n + (angka(hgl(p)?.hgl_kg) ?? 0), 0)
 
 export default function RekapPengolahanPage() {
-  const semua = useQuery({ queryKey: ['pengolahan-gabah', 'rekap'], queryFn: ambilSemua })
+  const semua = useQuery({ queryKey: ['pengolahan-gabah', 'rekap'], queryFn: ambilSemua, meta: { galatSendiri: true }, })
   const [cari, setCari] = useState('')
   const [filter, setFilter] = useState({ alur: '', makloon: '', gudang: '', status: '' })
   const [mengekspor, setMengekspor] = useState(false)
