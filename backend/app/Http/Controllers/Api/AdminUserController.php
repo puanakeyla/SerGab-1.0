@@ -65,6 +65,7 @@ class AdminUserController extends Controller
                     'nama_role' => $role->nama_role,
                     'menu_web' => array_column($akses['web']['menu'], 'label'),
                     'menu_mobile' => array_column($akses['mobile']['menu'], 'label'),
+                    'aksi' => $akses['aksi'],
                 ];
             }),
         ]);
@@ -177,13 +178,22 @@ class AdminUserController extends Controller
         $validated = $this->validateUser($request, $user);
         $validated = $this->normalizeMakloonName($validated, $user);
 
-        if (! array_key_exists('password', $validated)) {
-            unset($validated['password']);
-        }
+        $gantiRole = isset($validated['role_id']) && (int) $validated['role_id'] !== (int) $user->role_id;
+        $nonaktif = array_key_exists('is_active', $validated) && ! $validated['is_active'];
+        $this->jagaAkunSendiri($request, $user, $gantiRole || $nonaktif);
 
         $before = $user->only(['username', 'role_id', 'nama_maklon', 'kecamatan', 'kabupaten', 'is_active']);
 
+        if ($gantiRole) {
+            // Akses edit rekap & jatah koreksi melekat pada peran lama; jangan terbawa ke peran baru.
+            $validated['akses_edit_dibuka_at'] = null;
+            $validated['kuota_koreksi'] = 0;
+        }
+
         $user->update($validated);
+        if ($nonaktif || $gantiRole || array_key_exists('password', $validated)) {
+            $this->cabutToken($user);
+        }
 
         $this->auditLog->log($request->user(), 'admin_user_update', null, [
             'target_user_id' => $user->id,
@@ -202,6 +212,7 @@ class AdminUserController extends Controller
         ]);
 
         $user->update(['password' => $validated['password']]);
+        $this->cabutToken($user);
 
         $this->auditLog->log($request->user(), 'admin_user_reset_password', null, [
             'target_user_id' => $user->id,
@@ -213,7 +224,9 @@ class AdminUserController extends Controller
 
     public function deactivate(Request $request, User $user)
     {
+        $this->jagaAkunSendiri($request, $user);
         $user->update(['is_active' => false]);
+        $this->cabutToken($user);
 
         $this->auditLog->log($request->user(), 'admin_user_deactivate', null, [
             'target_user_id' => $user->id,
@@ -271,9 +284,11 @@ class AdminUserController extends Controller
 
     public function destroy(Request $request, User $user)
     {
+        $this->jagaAkunSendiri($request, $user);
         $before = $user->only(['username', 'role_id', 'nama_maklon', 'is_active']);
 
         $user->update(['is_active' => false]);
+        $this->cabutToken($user);
 
         $detail = [
             'target_user_id' => $user->id,
@@ -291,6 +306,21 @@ class AdminUserController extends Controller
         ]);
     }
 
+    /**
+     * Admin tidak boleh menonaktifkan atau mengganti peran akunnya sendiri: kalau dia admin
+     * terakhir, tidak ada lagi yang bisa membuka Kelola User. Admin lain tetap boleh.
+     */
+    private function jagaAkunSendiri(Request $request, User $user, bool $berisiko = true): void
+    {
+        abort_if($berisiko && $request->user()->is($user), 422, 'Tidak dapat menonaktifkan atau mengganti peran akun Anda sendiri.');
+    }
+
+    /** Token mobile (Sanctum) diputus supaya password lama / peran lama tidak terus dipakai. */
+    private function cabutToken(User $user): void
+    {
+        $user->tokens()->delete();
+    }
+
     private function validateUser(Request $request, ?User $user = null): array
     {
         $roleId = $request->integer('role_id', $user?->role_id ?? 0);
@@ -306,6 +336,8 @@ class AdminUserController extends Controller
                 $user ? 'sometimes' : 'required',
                 'string',
                 'max:100',
+                // Huruf, angka, "-" dan "_" saja: username diketik di layar login mobile.
+                'alpha_dash:ascii',
                 Rule::unique('users', 'username')->ignore($user?->id),
             ],
             'password' => [$user ? 'sometimes' : 'required', 'string', 'min:8', 'confirmed'],

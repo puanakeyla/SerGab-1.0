@@ -84,6 +84,13 @@ class AksesPeran
         'foto.hapus' => ['admin'],                                            // DELETE /transaksi/{id}/foto/{jenis}
         'po.kelola' => ['pengadaan', 'admin'],                                // gabung PO, No. IN, SPP, Sergab
         'po.bayar' => ['keuangan', 'admin'],                                  // review & pembayaran PO
+        'pengolahan.buat' => ['gudang', 'ub_jastasma'],                       // POST /pengolahan-gabah
+        'pengolahan.koreksi' => ['gudang', 'ub_jastasma'],                    // PATCH /pengolahan-gabah/{id}/koreksi
+        'mo.kelola' => ['operasi'],                                           // POST /mo, /mo/{id}/kirim
+        'mo.terima' => ['pengadaan'],                                         // POST /mo/{id}/terima
+        'jaminan.kelola' => ['operasi'],                                      // POST /operasi/jaminan-makloon
+        'user.kelola' => ['admin'],                                           // /admin/users
+        'gudang.kelola' => ['admin'],                                         // /admin/gudang
     ];
 
     public static function untuk(?string $role): array
