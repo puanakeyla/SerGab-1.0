@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PengolahanGabahResource;
+use App\Models\AuditLog;
 use App\Models\Gudang;
 use App\Models\PengolahanGabah;
 use App\Services\PengolahanGabah\PengolahanStageService;
@@ -219,6 +220,12 @@ class PengolahanGabahController extends Controller
         // Foto menempel ke baris data tahap, jadi simpan draft dulu.
         $model = $pengolahanGabah->{$jenis} ?? abort(422, 'Simpan draft data dulu sebelum mengunggah foto.');
         $media = $model->addMediaFromRequest('foto')->toMediaCollection($collection);
+        AuditLog::create([
+            'pengolahan_gabah_id' => $pengolahanGabah->id,
+            'user_id' => $request->user()->id,
+            'aksi' => 'unggah_foto_pengolahan',
+            'detail' => ['jenis_foto' => $collection, 'file_name' => $media->file_name],
+        ]);
         $url = fn (?string $conversion = null) => URL::temporarySignedRoute('foto.stream', now()->addMinutes(5), array_filter([
             'media' => $media->id,
             'conversion' => $conversion,

@@ -7,11 +7,11 @@ use App\Models\User;
 
 class AuditLogService
 {
-    public function log(User $actor, string $aksi, ?string $transaksiId = null, ?array $detail = null): AuditLog
+    public function log(?User $actor, string $aksi, ?string $transaksiId = null, ?array $detail = null): AuditLog
     {
         return AuditLog::create([
             'transaksi_id' => $transaksiId,
-            'user_id' => $actor->id,
+            'user_id' => $actor?->id,
             'aksi' => $aksi,
             'detail' => $detail,
         ]);

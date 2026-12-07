@@ -10,7 +10,9 @@ type AuditLog = {
   id: number
   transaksi_id: string | null
   pengolahan_gabah_id: number | null
+  no_pengolahan?: string | null
   mo_id: number | null
+  no_mo?: string | null
   user_id: number | null
   username: string | null
   role: string | null
@@ -114,7 +116,7 @@ const FIELD_LABELS: Record<string, string> = {
 
 // ---- Kategori aksi (warna tag) --------------------------------------------
 
-type Kategori = 'isi' | 'terima' | 'tolak' | 'ubah' | 'buat' | 'hapus' | 'bayar' | 'gabung' | 'impor' | 'lain'
+type Kategori = 'isi' | 'terima' | 'tolak' | 'ubah' | 'buat' | 'hapus' | 'bayar' | 'gabung' | 'impor' | 'akun' | 'lain'
 
 const KATEGORI_STYLE: Record<Kategori, { tag: string; kelas: string }> = {
   isi: { tag: 'Isi Data', kelas: 'bg-amber-50 text-amber-700 ring-amber-200' },
@@ -126,6 +128,7 @@ const KATEGORI_STYLE: Record<Kategori, { tag: string; kelas: string }> = {
   bayar: { tag: 'Bayar', kelas: 'bg-emerald-50 text-emerald-700 ring-emerald-200' },
   gabung: { tag: 'Gabung PO', kelas: 'bg-indigo-50 text-indigo-700 ring-indigo-200' },
   impor: { tag: 'Impor', kelas: 'bg-violet-50 text-violet-700 ring-violet-200' },
+  akun: { tag: 'Akun', kelas: 'bg-teal-50 text-teal-700 ring-teal-200' },
   lain: { tag: 'Aktivitas', kelas: 'bg-slate-100 text-slate-600 ring-slate-200' },
 }
 
@@ -143,7 +146,7 @@ function roleLabel(value: string | null) {
   return ROLE_LABELS[value] ?? value.replaceAll('_', ' ')
 }
 
-type Modul = 'transaksi' | 'pengolahan' | 'admin'
+type Modul = 'transaksi' | 'pengolahan' | 'admin' | 'akun'
 
 type AksiConfig = {
   kategori: Kategori
@@ -357,6 +360,65 @@ const AKSI_CONFIG: Record<string, AksiConfig> = {
     label: 'Hapus gudang',
     kalimat: (log) => `Menghapus gudang ${d(log.detail, 'kode_gudang')}`.trim(),
   },
+  buat_transaksi: {
+    kategori: 'buat',
+    modul: 'transaksi',
+    label: 'Buat transaksi',
+    kalimat: (log) => `Membuat transaksi baru skema ${d(log.detail, 'skema')}`.trim(),
+  },
+  unggah_foto: {
+    kategori: 'isi',
+    modul: 'transaksi',
+    label: 'Unggah foto transaksi',
+    kalimat: (log) => `Mengunggah ${fotoLabel(log)}`,
+  },
+  unggah_foto_po: {
+    kategori: 'isi',
+    modul: 'transaksi',
+    label: 'Unggah foto PO',
+    kalimat: (log) => `Mengunggah ${fotoLabel(log)} pada PO`,
+  },
+  hapus_foto_po: {
+    kategori: 'hapus',
+    modul: 'transaksi',
+    label: 'Hapus foto PO',
+    kalimat: (log) => `Menghapus ${fotoLabel(log)} pada PO`,
+  },
+  admin_hapus_foto: {
+    kategori: 'hapus',
+    modul: 'admin',
+    label: 'Hapus foto transaksi (admin)',
+    kalimat: (log) => `Menghapus ${fotoLabel(log)} transaksi`,
+  },
+  unggah_foto_pengolahan: {
+    kategori: 'isi',
+    modul: 'pengolahan',
+    label: 'Unggah foto pengolahan',
+    kalimat: (log) => `Mengunggah ${fotoLabel(log)}`,
+  },
+  login: {
+    kategori: 'akun',
+    modul: 'akun',
+    label: 'Login',
+    kalimat: (log) => `Masuk ke aplikasi (${d(log.detail, 'perangkat') === 'web' ? 'web' : `mobile: ${d(log.detail, 'perangkat')}`})`,
+  },
+  login_gagal: {
+    kategori: 'tolak',
+    modul: 'akun',
+    label: 'Login gagal',
+    kalimat: (log) => `Percobaan login gagal dengan username "${d(log.detail, 'username')}"`,
+  },
+  logout: {
+    kategori: 'akun',
+    modul: 'akun',
+    label: 'Logout',
+    kalimat: () => 'Keluar dari aplikasi',
+  },
+}
+
+function fotoLabel(log: AuditLog) {
+  const jenis = d(log.detail, 'jenis_foto')
+  return jenis ? jenis.replaceAll('_', ' ') : 'foto'
 }
 
 function configFor(aksi: string): AksiConfig {
@@ -439,7 +501,7 @@ function formatDateTime(value: string) {
 type Filter = { q: string; aksi: string; role: string; modul: '' | Modul; dari: string; sampai: string }
 const FILTER_KOSONG: Filter = { q: '', aksi: '', role: '', modul: '', dari: '', sampai: '' }
 
-const MODUL_LABEL: Record<Modul, string> = { transaksi: 'Transaksi TJP/MPP', pengolahan: 'Pengolahan & MO', admin: 'Administrasi' }
+const MODUL_LABEL: Record<Modul, string> = { transaksi: 'Transaksi TJP/MPP', pengolahan: 'Pengolahan & MO', admin: 'Administrasi', akun: 'Akun & Login' }
 
 function hariIniMinus(hari: number) {
   const t = new Date()
@@ -494,7 +556,7 @@ export default function AdminAuditLogPage() {
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[2fr_1.4fr_1fr_1fr_1fr]">
             <label className="block">
               <span className="label">Cari</span>
-              <input className="input" placeholder="ID transaksi atau username" value={filter.q} onChange={(e) => setFilter({ q: e.target.value })} />
+              <input className="input" placeholder="ID transaksi, No. pengolahan/MO, atau username" value={filter.q} onChange={(e) => setFilter({ q: e.target.value })} />
             </label>
             <label className="block">
               <span className="label">Jenis aktivitas</span>
@@ -529,7 +591,7 @@ export default function AdminAuditLogPage() {
 
           <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
             <span className="mr-1 text-xs font-bold uppercase tracking-wide text-muted">Modul</span>
-            {(['', 'transaksi', 'pengolahan', 'admin'] as const).map((m) => (
+            {(['', 'transaksi', 'pengolahan', 'admin', 'akun'] as const).map((m) => (
               <button
                 key={m || 'semua'}
                 type="button"
@@ -610,8 +672,8 @@ export default function AdminAuditLogPage() {
 
 function Objek({ log }: { log: AuditLog }) {
   if (log.transaksi_id) return <Link className="font-mono text-xs font-semibold text-primary hover:underline" to={`/transaksi/${encodeURIComponent(log.transaksi_id)}`}>{log.transaksi_id}</Link>
-  if (log.pengolahan_gabah_id) return <Link className="text-xs font-semibold text-primary hover:underline" to={`/pengolahan-gabah/${log.pengolahan_gabah_id}`}>Pengolahan #{log.pengolahan_gabah_id}</Link>
-  if (log.mo_id) return <span className="text-xs font-semibold text-slate-600">MO #{log.mo_id}</span>
+  if (log.pengolahan_gabah_id) return <Link className="text-xs font-semibold text-primary hover:underline" to={`/pengolahan-gabah/${log.pengolahan_gabah_id}`}>{log.no_pengolahan ?? `Pengolahan #${log.pengolahan_gabah_id}`}</Link>
+  if (log.mo_id) return <span className="text-xs font-semibold text-slate-600">{log.no_mo ?? `MO #${log.mo_id}`}</span>
   const target = d(log.detail, 'username') || d(log.detail, 'kode_gudang')
   return <span className="text-xs text-muted">{target || '—'}</span>
 }
@@ -629,7 +691,7 @@ function AuditRow({ log }: { log: AuditLog }) {
       <tr className={`align-top transition-colors hover:bg-surface ${open ? 'bg-surface' : ''}`}>
         <td className="whitespace-nowrap px-5 py-3 text-xs tabular-nums text-slate-600">{formatDateTime(log.created_at)}</td>
         <td className="px-5 py-3">
-          <div className="font-semibold text-primary-dark">{log.username ?? `User #${log.user_id ?? '-'}`}</div>
+          <div className="font-semibold text-primary-dark">{log.username ?? (log.user_id ? `User #${log.user_id}` : 'Tidak dikenal')}</div>
           <div className="text-xs text-muted">{roleLabel(log.role)}</div>
         </td>
         <td className="px-5 py-3">

@@ -372,6 +372,11 @@ class PengadaanController extends Controller
         $media = $dataPengadaan
             ->addMedia($request->file('foto'))
             ->toMediaCollection($validated['jenis_foto']);
+        $this->auditLog->logMany($request->user(), 'unggah_foto_po', $dataPengadaan->poDetail()->pluck('transaksi_id'), [
+            'data_pengadaan_id' => $dataPengadaan->id,
+            'jenis_foto' => $validated['jenis_foto'],
+            'file_name' => $media->file_name,
+        ]);
 
         return response()->json(['data' => [
             'id' => $media->id,
@@ -410,6 +415,11 @@ class PengadaanController extends Controller
         }
 
         if ($media) {
+            $this->auditLog->logMany($request->user(), 'hapus_foto_po', $dataPengadaan->poDetail()->pluck('transaksi_id'), [
+                'data_pengadaan_id' => $dataPengadaan->id,
+                'jenis_foto' => $jenisFoto,
+                'file_name' => $media->file_name,
+            ]);
             $media->delete();
         }
 

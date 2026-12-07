@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\AuditLogService;
 use App\Support\AksesPeran;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -13,6 +14,8 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
+    public function __construct(private AuditLogService $auditLog) {}
+
     public function login(Request $request)
     {
         $credentials = $request->validate([
@@ -25,10 +28,15 @@ class AuthController extends Controller
         $user = User::where('username', $credentials['username'])->first();
 
         if (! $user || ! $user->is_active || ! Hash::check($credentials['password'], $user->password)) {
+            // Percobaan gagal ikut tercatat (pelaku null bila username tidak dikenal) untuk telusur keamanan.
+            $this->auditLog->log($user, 'login_gagal', null, ['username' => $credentials['username'], 'ip' => $request->ip()]);
+
             throw ValidationException::withMessages([
                 'username' => ['Username atau password salah.'],
             ]);
         }
+
+        $this->auditLog->log($user, 'login', null, ['perangkat' => $deviceName ?? 'web', 'ip' => $request->ip()]);
 
         if ($deviceName) {
             return response()->json([
@@ -50,6 +58,7 @@ class AuthController extends Controller
 
     public function logout(Request $request)
     {
+        $this->auditLog->log($request->user(), 'logout', null, ['ip' => $request->ip()]);
         $token = $request->user()->currentAccessToken();
         if ($token instanceof PersonalAccessToken) {
             $token->delete();

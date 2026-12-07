@@ -34,13 +34,16 @@ class TransaksiStageService
         return DB::transaction(function () use ($creator, $skema) {
             $firstStage = TransaksiStages::stageAt($skema, 0);
 
-            return Transaksi::create([
+            $transaksi = Transaksi::create([
                 'id_transaksi' => $this->generateIdTransaksi($skema),
                 'skema' => $skema,
                 'current_stage' => $firstStage['role'],
                 'status_keseluruhan' => 'berjalan',
                 'created_by' => $creator->id,
             ]);
+            $this->auditLog->log($creator, 'buat_transaksi', $transaksi->id_transaksi, ['skema' => $skema]);
+
+            return $transaksi;
         });
     }
 

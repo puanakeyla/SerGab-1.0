@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Transaksi;
+use App\Services\AuditLogService;
 use App\Services\Transaksi\FotoAccessService;
 use App\Services\Transaksi\FotoUploadService;
 use Illuminate\Http\Request;
@@ -14,6 +15,7 @@ class FotoController extends Controller
     public function __construct(
         private FotoUploadService $service,
         private FotoAccessService $accessService,
+        private AuditLogService $auditLog,
     ) {
     }
 
@@ -32,6 +34,10 @@ class FotoController extends Controller
             $request->file('foto'),
             $validated['role'] ?? null
         );
+        $this->auditLog->log($request->user(), 'unggah_foto', $transaksi->id_transaksi, [
+            'jenis_foto' => $validated['jenis_foto'],
+            'file_name' => $media->file_name,
+        ]);
 
         return response()->json(['data' => [
             'id' => $media->id,
@@ -89,6 +95,10 @@ class FotoController extends Controller
             abort(404, 'Foto tidak ditemukan.');
         }
 
+        $this->auditLog->log($request->user(), 'admin_hapus_foto', $transaksi->id_transaksi, [
+            'jenis_foto' => $jenisFoto,
+            'file_name' => $media->file_name,
+        ]);
         $media->delete();
 
         return response()->json(['message' => 'Foto dihapus.']);

@@ -31,6 +31,16 @@ class AuditLog extends Model
         return $this->belongsTo(Transaksi::class, 'transaksi_id', 'id_transaksi');
     }
 
+    public function pengolahanGabah(): BelongsTo
+    {
+        return $this->belongsTo(PengolahanGabah::class);
+    }
+
+    public function mo(): BelongsTo
+    {
+        return $this->belongsTo(Mo::class);
+    }
+
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
