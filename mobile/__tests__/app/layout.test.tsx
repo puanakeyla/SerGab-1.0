@@ -11,6 +11,7 @@ jest.mock('@/lib/auth', () => ({
   useAuth: jest.fn(),
 }));
 jest.mock('@/lib/foto', () => ({ useUnggahOtomatis: jest.fn() }));
+jest.mock('@/components/LoncengNotifikasi', () => () => null);
 
 const layar = (nama: string) => () => <Text>Layar {nama}</Text>;
 const RUTE = {

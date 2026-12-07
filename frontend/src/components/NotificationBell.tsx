@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useMarkAllNotifikasiRead, useMarkNotifikasiRead, useNotifikasi, type NotifikasiItem } from '../hooks/useNotifikasi'
+import { tautanNotifikasi, useMarkAllNotifikasiRead, useMarkNotifikasiRead, useNotifikasi, type NotifikasiItem } from '../hooks/useNotifikasi'
 
 function BellIcon() {
   return (
@@ -90,14 +90,17 @@ export default function NotificationBell({ enabled = true }: { enabled?: boolean
                 </div>
                 <div className="text-sm font-bold text-primary-dark">{item.judul}</div>
                 <p className="mt-1 text-xs leading-5 text-slate-500">{item.pesan}</p>
-                {item.transaksi_id && (
-                  <Link to={`/transaksi/${encodeURIComponent(item.transaksi_id)}`} onClick={() => readThenClose(item)} className="mt-2 inline-flex text-xs font-bold text-primary hover:underline">
-                    Buka transaksi
+                {tautanNotifikasi(item) && (
+                  <Link to={tautanNotifikasi(item)!} onClick={() => readThenClose(item)} className="mt-2 inline-flex text-xs font-bold text-primary hover:underline">
+                    {item.transaksi_id ? 'Buka transaksi' : 'Buka pengolahan'}
                   </Link>
                 )}
               </div>
             ))}
           </div>
+          <Link to="/notifikasi" onClick={() => setOpen(false)} className="block border-t border-border bg-surface px-4 py-2.5 text-center text-xs font-bold text-primary hover:underline">
+            Lihat semua notifikasi
+          </Link>
         </div>
       )}
     </div>

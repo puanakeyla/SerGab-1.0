@@ -20,6 +20,7 @@ import AdminAuditLogPage from './pages/AdminAuditLogPage'
 import PengolahanGabahPage from './pages/PengolahanGabahPage'
 import PengolahanGabahDetailPage from './pages/PengolahanGabahDetailPage'
 import AdminGudangPage from './pages/AdminGudangPage'
+import NotifikasiPage from './pages/NotifikasiPage'
 
 const queryClient = new QueryClient()
 
@@ -75,6 +76,7 @@ export function AppRoutes() {
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/transaksi/:id" element={<TransaksiDetailPage />} />
         <Route path="/pengolahan-gabah/:id" element={<PengolahanGabahDetailPage />} />
+        <Route path="/notifikasi" element={<NotifikasiPage />} />
         <Route path="/transaksi/:id/ub-jastasma" element={<RedirectToTransaksiDetail />} />
         <Route path="/transaksi/:id/makloon" element={<RedirectToTransaksiDetail />} />
         {Object.entries(HALAMAN_BERPERAN).map(([path, element]) => (

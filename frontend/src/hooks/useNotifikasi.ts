@@ -13,13 +13,20 @@ export type NotifikasiItem = {
   actor: { id: number; username: string; role: string | null; nama_maklon: string | null } | null
 }
 
-export function useNotifikasi(enabled = true) {
+/** Halaman tujuan notifikasi; MO dibuka lewat halaman pengolahan anggotanya, jadi tanpa tautan. */
+export function tautanNotifikasi(item: NotifikasiItem) {
+  if (item.transaksi_id) return `/transaksi/${encodeURIComponent(item.transaksi_id)}`
+  const id = item.data?.pengolahan_gabah_id
+  return id ? `/pengolahan-gabah/${id}` : null
+}
+
+export function useNotifikasi(enabled = true, limit = 15) {
   return useQuery({
-    queryKey: ['notifikasi'],
+    queryKey: ['notifikasi', limit],
     enabled,
     refetchInterval: 30000,
     queryFn: async () => {
-      const { data } = await api.get<{ data: NotifikasiItem[]; unread_count: number }>('/api/notifikasi')
+      const { data } = await api.get<{ data: NotifikasiItem[]; unread_count: number }>('/api/notifikasi', { params: { limit } })
       return data
     },
   })

@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, View } from 'react-native';
+import LoncengNotifikasi from '@/components/LoncengNotifikasi';
 import { AuthProvider, useAuth } from '@/lib/auth';
 import { useUnggahOtomatis } from '@/lib/foto';
 import { boleh, bolehHalaman } from '@/lib/peran';
@@ -29,7 +30,8 @@ function Navigasi() {
     >
       {/* Proteksi ini hanya UX; otorisasi sebenarnya tetap di server (auth:sanctum + role). */}
       <Stack.Protected guard={!!user}>
-        <Stack.Screen name="index" options={{ title: 'SerGab Lampung' }} />
+        <Stack.Screen name="index" options={{ title: 'SerGab Lampung', headerRight: () => <LoncengNotifikasi /> }} />
+        <Stack.Screen name="notifikasi" options={{ title: 'Notifikasi' }} />
         {/* Detail terbuka untuk semua role yang login; server menyaring transaksi yang boleh dilihat. */}
         <Stack.Screen name="detail" options={{ title: 'Transaksi' }} />
         {/* Layar per role: daftarnya dari backend (user.akses), sama dengan menu dasbor. */}
