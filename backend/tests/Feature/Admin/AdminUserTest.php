@@ -261,6 +261,36 @@ class AdminUserTest extends TestCase
         $this->assertDatabaseHas('users', ['id' => $user->id, 'is_active' => false]);
     }
 
+    public function test_daftar_user_bisa_dicari_disaring_dan_membawa_hitungan_per_role(): void
+    {
+        Sanctum::actingAs($this->admin);
+        $this->buatUser('makloon', ['nama_maklon' => 'Makloon Sinar Padi']);
+        $this->buatUser('gudang');
+        $this->buatUser('gudang', ['is_active' => false]);
+
+        $username = fn (string $query) => collect($this->getJson('/api/admin/users?'.$query)->assertOk()->json('data'))->pluck('role.nama_role')->all();
+
+        $this->assertSame(['makloon'], $username('q=sinar'));
+        $this->assertSame(['gudang'], $username('role=gudang'));
+        $this->assertSame(['gudang'], $username('status=nonaktif'));
+        $this->getJson('/api/admin/users')
+            ->assertJsonPath('hitung.per_role.gudang', 1)
+            ->assertJsonPath('hitung.per_role.admin', 1)
+            ->assertJsonPath('hitung.nonaktif', 1);
+        $this->getJson('/api/admin/users?status=hapus')->assertUnprocessable();
+    }
+
+    public function test_daftar_role_membawa_menu_tiap_role(): void
+    {
+        Sanctum::actingAs($this->admin);
+
+        $roles = collect($this->getJson('/api/admin/roles')->assertOk()->json('data'))->keyBy('nama_role');
+
+        $this->assertContains('Kelola User', $roles['admin']['menu_web']);
+        $this->assertNotContains('Kelola User', $roles['gudang']['menu_web']);
+        $this->assertContains('Pengolahan Gabah', $roles['gudang']['menu_mobile']);
+    }
+
     public function test_non_admin_tidak_dapat_mengakses_admin_users(): void
     {
         Sanctum::actingAs($this->buatUser('pengadaan'));

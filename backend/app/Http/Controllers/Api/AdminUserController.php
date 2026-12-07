@@ -8,7 +8,9 @@ use App\Models\Role;
 use App\Models\User;
 use App\Services\AuditLogService;
 use App\Services\PengolahanGabah\PengolahanStageService;
+use App\Support\AksesPeran;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use SimpleXMLElement;
@@ -17,20 +19,54 @@ class AdminUserController extends Controller
 {
     public function __construct(private AuditLogService $auditLog) {}
 
+    /**
+     * Filter opsional: q (username / nama makloon), role (nama_role), status (aktif | nonaktif | semua,
+     * bawaan aktif). `hitung` = jumlah akun aktif per role + total nonaktif, untuk kartu ringkasan.
+     */
     public function index(Request $request)
     {
+        $request->validate([
+            'status' => ['nullable', 'in:aktif,nonaktif,semua'],
+            'per_page' => ['nullable', 'integer', 'between:1,100'],
+        ]);
+        $status = $request->input('status', 'aktif');
+
         $users = User::with('role')
-            ->where('is_active', true)
+            ->when($status !== 'semua', fn ($q) => $q->where('is_active', $status === 'aktif'))
+            ->when($request->string('q')->trim()->toString(), fn ($q, $cari) => $q->where(fn ($w) => $w
+                ->where('username', 'like', "%{$cari}%")
+                ->orWhere('nama_maklon', 'like', "%{$cari}%")))
+            ->when($request->filled('role'), fn ($q) => $q->whereHas('role', fn ($r) => $r->where('nama_role', $request->string('role'))))
             ->orderBy('username')
             ->paginate($request->integer('per_page', 20));
 
-        return AdminUserResource::collection($users);
+        $perRole = User::query()
+            ->where('is_active', true)
+            ->join('roles', 'roles.id', '=', 'users.role_id')
+            ->groupBy('roles.nama_role')
+            ->pluck(DB::raw('count(*)'), 'roles.nama_role')
+            ->map(fn ($n) => (int) $n);
+
+        return AdminUserResource::collection($users)->additional(['hitung' => [
+            'per_role' => $perRole,
+            'nonaktif' => User::where('is_active', false)->count(),
+        ]]);
     }
 
+    /** Daftar role + menu yang didapat tiap role (AksesPeran), untuk penjelasan saat menetapkan peran. */
     public function roles()
     {
         return response()->json([
-            'data' => Role::orderBy('nama_role')->get(),
+            'data' => Role::orderBy('nama_role')->get()->map(function (Role $role) {
+                $akses = AksesPeran::untuk($role->nama_role);
+
+                return [
+                    'id' => $role->id,
+                    'nama_role' => $role->nama_role,
+                    'menu_web' => array_column($akses['web']['menu'], 'label'),
+                    'menu_mobile' => array_column($akses['mobile']['menu'], 'label'),
+                ];
+            }),
         ]);
     }
 

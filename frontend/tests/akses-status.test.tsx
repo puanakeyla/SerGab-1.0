@@ -57,7 +57,7 @@ describe('Akses halaman per peran', () => {
   test('admin boleh membuka Kelola User', async () => {
     loginSebagai('admin')
     bukaAplikasi('/admin/users')
-    expect(await screen.findByRole('heading', { name: 'Daftar User' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { name: /^Kelola Akun/ })).toBeInTheDocument()
   })
 
   test('role yang diizinkan backend boleh membuka Rekap Data', async () => {

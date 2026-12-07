@@ -1,25 +1,16 @@
-import { useMemo, useState } from 'react'
+import { useDeferredValue, useState, type ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import api from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
-import { useAdminRoles, useAdminUsers, type AdminUser } from '../hooks/useAdminUsers'
+import { useAdminRoles, useAdminUsers, type AdminUser, type FilterAkun, type Role } from '../hooks/useAdminUsers'
 import { Skeleton } from '../components/Skeleton'
+import ConfirmDialog from '../components/ConfirmDialog'
 import FormHero from '../components/FormHero'
+import KabupatenSelect from '../components/KabupatenSelect'
 import { useAturJatah, useJatahKoreksi } from '../hooks/useKoreksi'
 import { DATA_MILIK, JATAH_MAKS, jatahValid, KOREKSI_DATA_CONTOH } from '../lib/koreksi'
-
-type UserForm = {
-  username: string
-  password: string
-  password_confirmation: string
-  role_id: string
-  nama_maklon: string
-  kecamatan: string
-  kabupaten: string
-  is_active: boolean
-}
 
 type ImportResult = {
   created: number
@@ -28,471 +19,467 @@ type ImportResult = {
   default_password: string
 }
 
-const emptyForm: UserForm = {
-  username: '',
-  password: '',
-  password_confirmation: '',
-  role_id: '',
-  nama_maklon: '',
-  kecamatan: '',
-  kabupaten: '',
-  is_active: true,
+type AkunForm = {
+  username: string
+  password: string
+  password_confirmation: string
+  role_id: string
+  nama_maklon: string
+  kecamatan: string
+  kabupaten: string
 }
 
-function errorMessage(error: unknown) {
-  return (
-    (error as { response?: { data?: { message?: string } } } | null)?.response?.data?.message ??
-    'Terjadi kesalahan. Periksa input lalu coba lagi.'
-  )
+const FORM_KOSONG: AkunForm = { username: '', password: '', password_confirmation: '', role_id: '', nama_maklon: '', kecamatan: '', kabupaten: '' }
+
+/** Label, singkatan tugas, dan warna lencana tiap peran. Urutan = urutan alur kerja. */
+const PERAN: Record<string, { label: string; tugas: string; warna: string }> = {
+  admin: { label: 'Administrator', tugas: 'Mengelola akun, master data, dan memantau seluruh alur.', warna: 'bg-primary-dark text-white' },
+  jemput_pangan: { label: 'Jemput Pangan', tugas: 'Membuat transaksi TJP dan mengisi data penjemputan.', warna: 'bg-sky-50 text-sky-700 ring-1 ring-inset ring-sky-200' },
+  makloon: { label: 'Makloon', tugas: 'Mitra pengolah: membuat MPP dan mengisi data penerimaan gabah.', warna: 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200' },
+  ub_jastasma: { label: 'UB Jastasma', tugas: 'Memeriksa transaksi dan mengisi LHPK pengolahan.', warna: 'bg-teal-50 text-teal-700 ring-1 ring-inset ring-teal-200' },
+  gudang: { label: 'Gudang', tugas: 'Mengisi data masuk gudang (HGL) dan nota timbang.', warna: 'bg-lime-50 text-lime-800 ring-1 ring-inset ring-lime-200' },
+  operasi: { label: 'Operasi', tugas: 'Memeriksa HGL & LHPK, menggabungkan MO, mengatur jaminan makloon.', warna: 'bg-orange-50 text-orange-700 ring-1 ring-inset ring-orange-200' },
+  pengadaan: { label: 'Pengadaan', tugas: 'Mengelola PO, No. IN, dan menyetujui MO.', warna: 'bg-indigo-50 text-indigo-700 ring-1 ring-inset ring-indigo-200' },
+  keuangan: { label: 'Keuangan', tugas: 'Mereview PO dan mencatat pembayaran.', warna: 'bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200' },
 }
+const URUTAN_PERAN = Object.keys(PERAN)
+const peran = (nama: string) => PERAN[nama] ?? { label: nama.replaceAll('_', ' '), tugas: '', warna: 'bg-slate-100 text-slate-600' }
+const urutkanRole = (roles: Role[] = []) => [...roles].sort((a, b) => (URUTAN_PERAN.indexOf(a.nama_role) + 99) % 99 - (URUTAN_PERAN.indexOf(b.nama_role) + 99) % 99)
+
+function errorMessage(error: unknown) {
+  const data = (error as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } } | null)?.response?.data
+  return Object.values(data?.errors ?? {})[0]?.[0] ?? data?.message ?? 'Terjadi kesalahan. Periksa input lalu coba lagi.'
+}
+
+type Dialog =
+  | { jenis: 'akun'; target: AdminUser | null }
+  | { jenis: 'peran'; target: AdminUser }
+  | { jenis: 'password'; target: AdminUser }
+  | { jenis: 'status'; target: AdminUser }
 
 export default function AdminUsersPage() {
   const { user } = useAuth()
+  const qc = useQueryClient()
   const [page, setPage] = useState(1)
-  const { data: usersResult, isLoading: loadingUsers } = useAdminUsers(page)
-  const { data: roles, isLoading: loadingRoles } = useAdminRoles()
-  const queryClient = useQueryClient()
-  const users = usersResult?.items ?? []
-  const meta = usersResult?.meta
+  const [filter, setFilterState] = useState<Required<FilterAkun>>({ q: '', role: '', status: 'aktif' })
+  const q = useDeferredValue(filter.q.trim())
+  const setFilter = (ubah: Partial<FilterAkun>) => {
+    setPage(1)
+    setFilterState((f) => ({ ...f, ...ubah }))
+  }
+  const { data, isLoading, isFetching } = useAdminUsers(page, 20, { ...filter, q })
+  const { data: roles } = useAdminRoles()
+  const [dialog, setDialog] = useState<Dialog | null>(null)
 
-  const [form, setForm] = useState<UserForm>(emptyForm)
-  const [editing, setEditing] = useState<AdminUser | null>(null)
-  const [importFile, setImportFile] = useState<File | null>(null)
-  const [importInputKey, setImportInputKey] = useState(0)
-  const [importResult, setImportResult] = useState<ImportResult | null>(null)
+  const segarkan = () => qc.invalidateQueries({ queryKey: ['admin-users'] })
 
-  const selectedRole = useMemo(
-    () => roles?.find((role) => String(role.id) === form.role_id),
-    [form.role_id, roles],
-  )
-  const isMakloon = selectedRole?.nama_role === 'makloon'
-
-  const saveMutation = useMutation({
-    mutationFn: () => {
-      const payload = {
-        username: form.username,
-        role_id: Number(form.role_id),
-        nama_maklon: isMakloon ? form.nama_maklon : null,
-        kecamatan: form.kecamatan || null,
-        kabupaten: form.kabupaten || null,
-        is_active: form.is_active,
-        ...(form.password
-          ? { password: form.password, password_confirmation: form.password_confirmation }
-          : {}),
-      }
-
-      if (editing) return api.patch(`/api/admin/users/${editing.id}`, payload)
-
-      return api.post('/api/admin/users', payload)
-    },
-    onSuccess: () => {
-      toast.success(`User ${form.username} ${editing ? 'diperbarui' : 'ditambahkan'}.`)
-      setForm(emptyForm)
-      setEditing(null)
-      if (!editing) setPage(1)
-      queryClient.invalidateQueries({ queryKey: ['admin-users'] })
-    },
-    onError: (err) => toast.error(errorMessage(err)),
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (target: AdminUser) => api.delete(`/api/admin/users/${target.id}`),
-    onSuccess: (_data, target) => {
-      toast.success(`User ${target.username} dihapus.`)
-      setPage((prev) => Math.max(1, prev))
-      queryClient.invalidateQueries({ queryKey: ['admin-users'] })
-    },
-    onError: (err) => toast.error(errorMessage(err)),
-  })
-
-  // Buka/kunci akses perbaikan data terkunci milik satu user. Dipakai saat petugas salah
-  // input (mis. foto keliru): akses dibuka, user memperbaiki bagiannya sendiri, lalu
-  // tertutup sendiri setelah satu kali simpan.
   const aksesMutation = useMutation({
-    mutationFn: ({ target, buka }: { target: AdminUser; buka: boolean }) =>
-      api.patch(`/api/admin/users/${target.id}/akses-edit`, { buka }),
-    onSuccess: (_data, { target, buka }) => {
-      toast.success(`Akses edit ${target.username} ${buka ? 'dibuka' : 'dikunci'}.`)
-      queryClient.invalidateQueries({ queryKey: ['admin-users'] })
-    },
-    onError: (err) => toast.error(errorMessage(err)),
-  })
-
-  const importMutation = useMutation({
-    mutationFn: async () => {
-      if (!importFile) throw new Error('Pilih file CSV atau Excel terlebih dahulu.')
-
-      const body = new FormData()
-      body.append('file', importFile)
-
-      const { data } = await api.post<{ data: ImportResult }>('/api/admin/users/import-makloon', body)
-
-      return data.data
-    },
-    onSuccess: (result) => {
-      setImportResult(result)
-      setImportFile(null)
-      setImportInputKey((prev) => prev + 1)
-      toast.success(`Import selesai: ${result.created} baru, ${result.updated} diperbarui.`)
-      setPage(1)
-      queryClient.invalidateQueries({ queryKey: ['admin-users'] })
-      queryClient.invalidateQueries({ queryKey: ['makloon-options'] })
+    mutationFn: ({ target, buka }: { target: AdminUser; buka: boolean }) => api.patch(`/api/admin/users/${target.id}/akses-edit`, { buka }),
+    onSuccess: (_d, { target, buka }) => {
+      toast.success(`Akses perbaikan ${target.username} ${buka ? 'dibuka' : 'dikunci'}.`)
+      void segarkan()
     },
     onError: (err) => toast.error(errorMessage(err)),
   })
 
   if (user?.role.nama_role !== 'admin') return <Navigate to="/" replace />
 
-  const startEdit = (target: AdminUser) => {
-    setEditing(target)
-    setForm({
-      username: target.username,
-      password: '',
-      password_confirmation: '',
-      role_id: String(target.role_id),
-      nama_maklon: target.nama_maklon ?? '',
-      kecamatan: target.kecamatan ?? '',
-      kabupaten: target.kabupaten ?? '',
-      is_active: target.is_active,
-    })
-  }
-
-  const cancelEdit = () => {
-    setEditing(null)
-    setForm(emptyForm)
-  }
+  const users = data?.items ?? []
+  const meta = data?.meta
+  const hitung = data?.hitung
+  const totalAktif = Object.values(hitung?.per_role ?? {}).reduce((a, n) => a + n, 0)
 
   return (
     <div className="min-h-screen bg-surface">
-      <FormHero
-        title="Admin User"
-        subtitle="Kelola akun, role, dan status akses."
-        badge="Administrator"
-      />
+      <FormHero title="Kelola Akun" subtitle="Tambah akun petugas & mitra, tetapkan perannya, dan atur status akses." badge="Administrator" />
 
-      <div className="relative mx-auto -mt-16 max-w-6xl px-6 pb-16">
-      <div className="grid gap-6">
-        <section className="panel panel-pad @container">
-          <h2 className="section-title mb-4">
-            {editing ? `Edit User ${editing.username}` : 'Tambah User'}
-          </h2>
-
-          {saveMutation.error && (
-            <div className="alert-danger mb-4">
-              {errorMessage(saveMutation.error)}
-            </div>
-          )}
-
-          <form
-            className="grid gap-4 @md:grid-cols-2"
-            onSubmit={(event) => {
-              event.preventDefault()
-              saveMutation.mutate()
-            }}
-          >
-            <label className="block">
-              <span className="label">Username</span>
-              <input
-                required
-                className="input"
-                value={form.username}
-                onChange={(event) => setForm((prev) => ({ ...prev, username: event.target.value }))}
-              />
-            </label>
-
-            <label className="block">
-              <span className="label">Role</span>
-              <select
-                required
-                className="input"
-                value={form.role_id}
-                onChange={(event) => setForm((prev) => ({ ...prev, role_id: event.target.value }))}
-              >
-                <option value="">Pilih role</option>
-                {roles?.map((role) => (
-                  <option key={role.id} value={role.id}>
-                    {role.nama_role}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {isMakloon && (
-              <label className="block @md:col-span-2">
-                <span className="label">Nama Makloon</span>
-                <input
-                  required
-                  className="input"
-                  value={form.nama_maklon}
-                  onChange={(event) =>
-                    setForm((prev) => ({ ...prev, nama_maklon: event.target.value }))
-                  }
-                />
-              </label>
-            )}
-
-            <label className="block">
-              <span className="label">Kecamatan</span>
-              <input
-                className="input"
-                value={form.kecamatan}
-                onChange={(event) => setForm((prev) => ({ ...prev, kecamatan: event.target.value }))}
-              />
-            </label>
-
-            <label className="block">
-              <span className="label">Kabupaten</span>
-              <input
-                className="input"
-                value={form.kabupaten}
-                onChange={(event) => setForm((prev) => ({ ...prev, kabupaten: event.target.value }))}
-              />
-            </label>
-
-            <label className="block">
-              <span className="label">
-                Password {editing ? 'baru' : ''}
-              </span>
-              <input
-                required={!editing}
-                type="password"
-                className="input"
-                value={form.password}
-                onChange={(event) => setForm((prev) => ({ ...prev, password: event.target.value }))}
-              />
-            </label>
-
-            <label className="block">
-              <span className="label">Konfirmasi Password</span>
-              <input
-                required={!editing || form.password !== ''}
-                type="password"
-                className="input"
-                value={form.password_confirmation}
-                onChange={(event) =>
-                  setForm((prev) => ({ ...prev, password_confirmation: event.target.value }))
-                }
-              />
-            </label>
-
-            <label className="flex items-center gap-2 text-sm text-primary-dark">
-              <input
-                type="checkbox"
-                checked={form.is_active}
-                onChange={(event) => setForm((prev) => ({ ...prev, is_active: event.target.checked }))}
-              />
-              Aktif
-            </label>
-
-            <div className="flex items-center gap-3 @md:col-span-2">
-              <button
-                type="submit"
-                disabled={saveMutation.isPending || loadingRoles}
-                className="btn btn-primary"
-              >
-                {saveMutation.isPending ? 'Menyimpan...' : editing ? 'Simpan Perubahan' : 'Tambah User'}
-              </button>
-              {editing && (
-                <button
-                  type="button"
-                  onClick={cancelEdit}
-                  className="btn btn-ghost"
-                >
-                  Batal
-                </button>
-              )}
-            </div>
-          </form>
-        </section>
-
-        <section className="panel panel-pad @container">
-          <div className="mb-4 flex flex-col gap-1">
-            <h2 className="section-title">Import Makloon</h2>
-            <p className="text-xs text-slate-500">
-              Upload CSV atau Excel dengan kolom nama_maklon, kecamatan, kabupaten. Kolom username dan password boleh dikosongkan.
-            </p>
-          </div>
-
-          {importMutation.error && (
-            <div className="alert-danger mb-4">
-              {errorMessage(importMutation.error)}
-            </div>
-          )}
-
-          {importResult && (
-            <div className="alert-warning mb-4">
-              Import terakhir: {importResult.created} makloon baru, {importResult.updated} makloon diperbarui. Password default makloon baru: {importResult.default_password}.
-              {importResult.errors.length > 0 && (
-                <ul className="mt-2 list-disc space-y-1 pl-5">
-                  {importResult.errors.slice(0, 5).map((item) => (
-                    <li key={`${item.baris}-${item.pesan}`}>Baris {item.baris}: {item.pesan}</li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          )}
-
-          <form
-            className="grid gap-4 @md:grid-cols-[minmax(0,1fr)_auto] @md:items-end"
-            onSubmit={(event) => {
-              event.preventDefault()
-              importMutation.mutate()
-            }}
-          >
-            <label className="block">
-              <span className="label">File CSV/Excel Makloon</span>
-              <input
-                key={importInputKey}
-                required
-                type="file"
-                accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                className="input"
-                onChange={(event) => setImportFile(event.target.files?.[0] ?? null)}
-              />
-            </label>
-            <button
-              type="submit"
-              disabled={importMutation.isPending || !importFile}
-              className="btn btn-primary"
-            >
-              {importMutation.isPending ? 'Mengimport...' : 'Import File'}
-            </button>
-          </form>
-
-          <div className="mt-4 rounded-lg border border-border bg-primary-tint/30 p-3 text-xs text-slate-600">
-            Contoh: nama_maklon,kecamatan,kabupaten.
+      <div className="relative mx-auto -mt-16 max-w-7xl space-y-5 px-6 pb-16">
+        {/* Ringkasan per peran: klik untuk menyaring tabel. */}
+        <section className="panel p-4">
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            <KartuPeran label="Semua aktif" angka={totalAktif} aktif={filter.status === 'aktif' && !filter.role} onClick={() => setFilter({ role: '', status: 'aktif' })} />
+            {urutkanRole(roles).map((r) => (
+              <KartuPeran key={r.id} label={peran(r.nama_role).label} angka={hitung?.per_role[r.nama_role] ?? 0} aktif={filter.role === r.nama_role} onClick={() => setFilter({ role: filter.role === r.nama_role ? '' : r.nama_role, status: 'aktif' })} />
+            ))}
+            <KartuPeran label="Nonaktif" angka={hitung?.nonaktif ?? 0} bahaya aktif={filter.status === 'nonaktif'} onClick={() => setFilter({ role: '', status: filter.status === 'nonaktif' ? 'aktif' : 'nonaktif' })} />
           </div>
         </section>
 
         <section className="panel overflow-hidden">
-          <div className="border-b border-border bg-white px-6 py-5">
-            <h2 className="section-title">Daftar User</h2>
-            <p className="mt-1 text-xs text-muted">Jatah koreksi: berapa kali petugas Gudang / UB Jastasma boleh mengoreksi data pengolahannya yang sudah terkunci. Berkurang satu tiap koreksi tersimpan; 0 = terkunci.</p>
-            {KOREKSI_DATA_CONTOH && <p className="mt-2 inline-block rounded-md bg-warning-bg px-3 py-1.5 text-xs text-warning">Data contoh: jatah koreksi belum tersambung ke server dan hilang saat halaman dimuat ulang.</p>}
+          <div className="flex flex-wrap items-end gap-3 border-b border-border bg-white px-6 py-4">
+            <label className="block min-w-56 flex-1">
+              <span className="label">Cari akun</span>
+              <input className="input" placeholder="Username atau nama makloon" value={filter.q} onChange={(e) => setFilter({ q: e.target.value })} />
+            </label>
+            <label className="block w-48">
+              <span className="label">Peran</span>
+              <select className="input" value={filter.role} onChange={(e) => setFilter({ role: e.target.value })}>
+                <option value="">Semua peran</option>
+                {urutkanRole(roles).map((r) => <option key={r.id} value={r.nama_role}>{peran(r.nama_role).label}</option>)}
+              </select>
+            </label>
+            <div role="radiogroup" aria-label="Status akun" className="flex h-10 overflow-hidden rounded-lg border border-border text-xs font-semibold">
+              {(['aktif', 'nonaktif', 'semua'] as const).map((st) => (
+                <button key={st} type="button" role="radio" aria-checked={filter.status === st} onClick={() => setFilter({ status: st })} className={`px-3 capitalize ${filter.status === st ? 'bg-primary text-white' : 'bg-white text-slate-600 hover:bg-surface'}`}>{st}</button>
+              ))}
+            </div>
+            <button type="button" className="btn btn-primary ml-auto h-10" onClick={() => setDialog({ jenis: 'akun', target: null })}>+ Tambah akun</button>
           </div>
 
-          {deleteMutation.error && (
-            <div className="alert-danger rounded-none px-6 py-3">
-              {errorMessage(deleteMutation.error)}
-            </div>
-          )}
+          {KOREKSI_DATA_CONTOH && <p className="border-b border-border bg-warning-bg px-6 py-2 text-xs text-warning">Kolom jatah koreksi masih data contoh: belum tersambung ke server dan hilang saat halaman dimuat ulang.</p>}
 
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="w-full min-w-[960px] text-sm">
               <thead className="bg-primary-tint text-left text-primary-dark">
                 <tr>
-                  <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Username</th>
-                  <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Role</th>
-                  <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Mitra</th>
-                  <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Status</th>
-                  <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide" title="Berapa kali petugas boleh mengoreksi datanya yang sudah terkunci (0-99)">Jatah Koreksi</th>
-                  <th className="px-5 py-3 text-center text-xs font-bold uppercase tracking-wide">Aksi</th>
+                  {['Akun', 'Peran', 'Wilayah', 'Status', 'Jatah koreksi', ''].map((h) => <th key={h} className="px-5 py-3 text-xs font-bold uppercase tracking-wide">{h}</th>)}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border bg-white">
-                {loadingUsers && Array.from({ length: 4 }, (_, i) => (
-                  <tr key={i}>
-                    <td className="px-5 py-4" colSpan={6}><Skeleton className="h-4 w-full" /></td>
-                  </tr>
-                ))}
-                {!loadingUsers && users.length === 0 && (
-                  <tr>
-                    <td className="px-5 py-4 text-gray-400" colSpan={6}>
-                      Belum ada user.
-                    </td>
-                  </tr>
-                )}
+              <tbody className={`divide-y divide-border bg-white ${isFetching && !isLoading ? 'opacity-60' : ''}`}>
+                {isLoading && Array.from({ length: 5 }, (_, i) => <tr key={i}><td className="px-5 py-4" colSpan={6}><Skeleton className="h-4 w-full" /></td></tr>)}
+                {!isLoading && users.length === 0 && <tr><td className="px-5 py-10 text-center text-muted" colSpan={6}>Tidak ada akun yang cocok.</td></tr>}
                 {users.map((target) => {
+                  const p = peran(target.role.nama_role)
+                  const diriSendiri = target.id === user.id
                   const aksesTerbuka = target.akses_edit_dibuka_at !== null
-                  const isAdminRow = target.role.nama_role === 'admin'
-
                   return (
-                  // Baris ditandai merah selama akses perbaikan masih terbuka, supaya yang
-                  // lupa dikunci kelihatan sekali lihat.
-                  <tr key={target.id} className={aksesTerbuka ? 'bg-danger-bg/60' : 'transition-colors hover:bg-surface'}>
-                    <td className="px-5 py-3 font-semibold text-primary-dark">{target.username}</td>
-                    <td className="px-5 py-3 capitalize text-gray-600">{target.role.nama_role.replaceAll('_', ' ')}</td>
-                    <td className="px-5 py-3 text-gray-600">{target.nama_maklon ?? '-'}</td>
-                    <td className="px-5 py-3">
-                      <span
-                        className={
-                          'inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ' +
-                          (target.is_active
-                            ? 'bg-success-bg text-success'
-                            : 'bg-danger-bg text-danger')
-                        }
-                      >
-                        {target.is_active ? 'Aktif' : 'Nonaktif'}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3">
-                      {DATA_MILIK[target.role.nama_role] ? <JatahKoreksiCell target={target} /> : <span className="text-xs text-muted">—</span>}
-                    </td>
-                    <td className="px-5 py-3">
-                      <div className="flex justify-center gap-2">
-                        {!isAdminRow && (
-                          <button
-                            type="button"
-                            disabled={aksesMutation.isPending}
-                            title={aksesTerbuka
-                              ? 'Kunci kembali akses perbaikan user ini'
-                              : 'Izinkan user ini memperbaiki data tahapnya sendiri yang sudah terkunci'}
-                            className={
-                              'rounded-lg px-3 py-1.5 text-xs font-bold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ' +
-                              (aksesTerbuka
-                                ? 'border border-danger bg-danger text-white hover:bg-danger/90'
-                                : 'border border-border bg-white text-primary-dark hover:border-primary hover:bg-primary-tint')
-                            }
-                            onClick={() => aksesMutation.mutate({ target, buka: !aksesTerbuka })}
-                          >
-                            {aksesTerbuka ? 'Kunci Akses' : 'Buka Akses'}
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="rounded-lg border border-primary/20 bg-primary-tint px-3 py-1.5 text-xs font-bold text-primary transition-colors hover:border-primary hover:bg-primary hover:text-white"
-                          onClick={() => startEdit(target)}
-                        >
-                          Edit
-                        </button>
-                        <button
-                          type="button"
-                          className="rounded-lg border border-danger/20 bg-danger-bg px-3 py-1.5 text-xs font-bold text-danger transition-colors hover:border-danger hover:bg-danger hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-                          disabled={deleteMutation.isPending}
-                          onClick={() => {
-                            if (window.confirm(`Hapus user ${target.username}? Riwayat transaksi tetap tersimpan.`)) {
-                              deleteMutation.mutate(target)
-                            }
-                          }}
-                        >
-                          Hapus
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
+                    <tr key={target.id} className={`align-middle ${aksesTerbuka ? 'bg-danger-bg/50' : 'hover:bg-surface'} ${target.is_active ? '' : 'text-muted'}`}>
+                      <td className="px-5 py-3">
+                        <div className="flex items-center gap-3">
+                          <span aria-hidden className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-primary-tint text-xs font-black uppercase text-primary-dark">{(target.nama_maklon ?? target.username).slice(0, 2)}</span>
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold text-primary-dark">{target.nama_maklon ?? target.username}{diriSendiri && <span className="ml-1.5 text-xs font-normal text-muted">(Anda)</span>}</div>
+                            {target.nama_maklon && <div className="truncate text-xs text-muted">@{target.username}</div>}
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-5 py-3"><span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-bold ${p.warna}`}>{p.label}</span></td>
+                      <td className="px-5 py-3 text-xs text-slate-600">{[target.kecamatan, target.kabupaten].filter(Boolean).join(', ') || '—'}</td>
+                      <td className="px-5 py-3">
+                        <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${target.is_active ? 'text-success' : 'text-danger'}`}>
+                          <span aria-hidden className={`h-1.5 w-1.5 rounded-full ${target.is_active ? 'bg-success' : 'bg-danger'}`} />{target.is_active ? 'Aktif' : 'Nonaktif'}
+                        </span>
+                        {aksesTerbuka && <div className="mt-0.5 text-[0.68rem] font-semibold text-danger">Akses perbaikan terbuka</div>}
+                      </td>
+                      <td className="px-5 py-3">{DATA_MILIK[target.role.nama_role] && target.is_active ? <JatahKoreksiCell target={target} /> : <span className="text-xs text-muted">—</span>}</td>
+                      <td className="px-5 py-3">
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          <Aksi onClick={() => setDialog({ jenis: 'akun', target })}>Ubah</Aksi>
+                          {!diriSendiri && <Aksi onClick={() => setDialog({ jenis: 'peran', target })}>Peran</Aksi>}
+                          <Aksi onClick={() => setDialog({ jenis: 'password', target })}>Password</Aksi>
+                          {target.role.nama_role !== 'admin' && target.is_active && (
+                            <Aksi bahaya={aksesTerbuka} disabled={aksesMutation.isPending} title={aksesTerbuka ? 'Kunci kembali akses perbaikan' : 'Izinkan memperbaiki data tahapnya yang sudah terkunci (sekali simpan)'} onClick={() => aksesMutation.mutate({ target, buka: !aksesTerbuka })}>
+                              {aksesTerbuka ? 'Kunci akses' : 'Buka akses'}
+                            </Aksi>
+                          )}
+                          {!diriSendiri && <Aksi bahaya={target.is_active} onClick={() => setDialog({ jenis: 'status', target })}>{target.is_active ? 'Nonaktifkan' : 'Aktifkan'}</Aksi>}
+                        </div>
+                      </td>
+                    </tr>
                   )
                 })}
               </tbody>
             </table>
           </div>
-          {meta && meta.last_page > 1 && (
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-white px-5 py-4 text-sm text-muted">
-              <span>Menampilkan {meta.from ?? 0}-{meta.to ?? 0} dari {meta.total} user</span>
-              <div className="flex items-center gap-2">
-                <button className="btn btn-ghost" disabled={page <= 1} onClick={() => setPage((prev) => Math.max(1, prev - 1))}>Preview</button>
-                <span className="badge">Halaman {meta.current_page}/{meta.last_page}</span>
-                <button className="btn btn-ghost" disabled={page >= meta.last_page} onClick={() => setPage((prev) => prev + 1)}>Next</button>
-              </div>
+
+          {meta && (
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-white px-6 py-4 text-sm text-muted">
+              <span>{meta.total ? `Menampilkan ${meta.from}–${meta.to} dari ${meta.total} akun` : 'Tidak ada akun'}</span>
+              {meta.last_page > 1 && (
+                <div className="flex items-center gap-2">
+                  <button className="btn btn-ghost" disabled={page <= 1} onClick={() => setPage((v) => Math.max(1, v - 1))}>Sebelumnya</button>
+                  <span className="badge">Halaman {meta.current_page}/{meta.last_page}</span>
+                  <button className="btn btn-ghost" disabled={page >= meta.last_page} onClick={() => setPage((v) => v + 1)}>Berikutnya</button>
+                </div>
+              )}
             </div>
           )}
         </section>
+
+        <ImportMakloon onSelesai={() => { setPage(1); void segarkan() }} />
       </div>
-      </div>
+
+      {dialog?.jenis === 'akun' && <AkunDialog target={dialog.target} roles={urutkanRole(roles)} onTutup={() => setDialog(null)} />}
+      {dialog?.jenis === 'peran' && <PeranDialog target={dialog.target} roles={urutkanRole(roles)} onTutup={() => setDialog(null)} />}
+      {dialog?.jenis === 'password' && <PasswordDialog target={dialog.target} onTutup={() => setDialog(null)} />}
+      {dialog?.jenis === 'status' && <StatusDialog target={dialog.target} onTutup={() => setDialog(null)} />}
     </div>
   )
 }
 
-/** Admin mengisi jatah koreksi petugas (0-99). Disimpan per baris; tombol Simpan muncul bila nilai berubah. */
+function KartuPeran({ label, angka, aktif, bahaya, onClick }: { label: string; angka: number; aktif: boolean; bahaya?: boolean; onClick: () => void }) {
+  return (
+    <button type="button" aria-pressed={aktif} onClick={onClick} className={`min-w-28 shrink-0 rounded-xl border px-4 py-2.5 text-left transition-colors ${aktif ? 'border-primary bg-primary text-white' : 'border-border bg-white hover:border-primary'}`}>
+      <div className={`text-xl font-black tabular-nums ${aktif ? '' : bahaya && angka > 0 ? 'text-danger' : 'text-primary-dark'}`}>{angka}</div>
+      <div className={`text-[0.7rem] font-semibold ${aktif ? 'text-white/80' : 'text-muted'}`}>{label}</div>
+    </button>
+  )
+}
+
+function Aksi({ children, bahaya, ...rest }: { children: ReactNode; bahaya?: boolean } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+  return (
+    <button type="button" {...rest} className={`rounded-md border px-2.5 py-1 text-xs font-bold transition-colors disabled:opacity-50 ${bahaya ? 'border-danger/30 bg-danger-bg text-danger hover:bg-danger hover:text-white' : 'border-border bg-white text-primary-dark hover:border-primary hover:bg-primary-tint'}`}>
+      {children}
+    </button>
+  )
+}
+
+function useSimpanAkun(onSukses: () => void) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ target, body }: { target: AdminUser | null; body: Record<string, unknown> }) =>
+      target ? api.patch(`/api/admin/users/${target.id}`, body) : api.post('/api/admin/users', body),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['admin-users'] })
+      void qc.invalidateQueries({ queryKey: ['makloon-options'] })
+      onSukses()
+    },
+  })
+}
+
+/** Tambah akun (termasuk memilih peran) atau ubah identitas akun. Peran akun lama diganti lewat PeranDialog. */
+function AkunDialog({ target, roles, onTutup }: { target: AdminUser | null; roles: Role[]; onTutup: () => void }) {
+  const [form, setForm] = useState<AkunForm>(() => target
+    ? { ...FORM_KOSONG, username: target.username, role_id: String(target.role_id), nama_maklon: target.nama_maklon ?? '', kecamatan: target.kecamatan ?? '', kabupaten: target.kabupaten ?? '' }
+    : FORM_KOSONG)
+  const set = (ubah: Partial<AkunForm>) => setForm((f) => ({ ...f, ...ubah }))
+  const simpan = useSimpanAkun(() => {
+    toast.success(target ? `Akun ${form.username} diperbarui.` : `Akun ${form.username} dibuat.`)
+    onTutup()
+  })
+  const role = roles.find((r) => String(r.id) === form.role_id)
+  const isMakloon = role?.nama_role === 'makloon'
+  const passwordCocok = form.password === form.password_confirmation
+  const lengkap = form.username.trim() && form.role_id && (!isMakloon || form.nama_maklon.trim()) && (target || (form.password.length >= 8 && passwordCocok))
+
+  return (
+    <ConfirmDialog
+      open
+      title={target ? `Ubah akun ${target.username}` : 'Tambah akun'}
+      description={target ? 'Ubah identitas dan wilayah akun. Untuk mengganti peran gunakan tombol Peran.' : 'Akun baru langsung aktif dan bisa dipakai login di web maupun HP.'}
+      confirmLabel={simpan.isPending ? 'Menyimpan...' : target ? 'Simpan perubahan' : 'Buat akun'}
+      loading={simpan.isPending}
+      confirmDisabled={!lengkap}
+      error={simpan.error ? errorMessage(simpan.error) : null}
+      onCancel={onTutup}
+      onConfirm={() => simpan.mutate({
+        target,
+        body: {
+          username: form.username.trim(),
+          ...(target ? {} : { role_id: Number(form.role_id), password: form.password, password_confirmation: form.password_confirmation }),
+          nama_maklon: isMakloon ? form.nama_maklon.trim() : null,
+          kecamatan: form.kecamatan || null,
+          kabupaten: form.kabupaten || null,
+        },
+      })}
+    >
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="label">Username</span>
+          <input className="input" autoFocus autoComplete="off" value={form.username} onChange={(e) => set({ username: e.target.value })} />
+        </label>
+        {!target && (
+          <label className="block">
+            <span className="label">Peran</span>
+            <select className="input" value={form.role_id} onChange={(e) => set({ role_id: e.target.value })}>
+              <option value="">Pilih peran</option>
+              {roles.map((r) => <option key={r.id} value={r.id}>{peran(r.nama_role).label}</option>)}
+            </select>
+          </label>
+        )}
+        {role && <p className="text-xs text-slate-500 sm:col-span-2">{peran(role.nama_role).tugas}</p>}
+        {isMakloon && (
+          <label className="block sm:col-span-2">
+            <span className="label">Nama makloon</span>
+            <input className="input" value={form.nama_maklon} onChange={(e) => set({ nama_maklon: e.target.value })} />
+          </label>
+        )}
+        <label className="block">
+          <span className="label">Kecamatan</span>
+          <input className="input" value={form.kecamatan} onChange={(e) => set({ kecamatan: e.target.value })} />
+        </label>
+        <label className="block">
+          <span className="label">Kabupaten</span>
+          <KabupatenSelect required={false} value={form.kabupaten} onChange={(v) => set({ kabupaten: v })} />
+        </label>
+        {!target && (
+          <>
+            <label className="block">
+              <span className="label">Password</span>
+              <input className="input" type="password" autoComplete="new-password" value={form.password} onChange={(e) => set({ password: e.target.value })} />
+              <span className="mt-1 block text-[0.7rem] text-muted">Minimal 8 karakter.</span>
+            </label>
+            <label className="block">
+              <span className="label">Ulangi password</span>
+              <input className="input" type="password" autoComplete="new-password" value={form.password_confirmation} onChange={(e) => set({ password_confirmation: e.target.value })} />
+              {!passwordCocok && form.password_confirmation && <span className="mt-1 block text-[0.7rem] text-danger">Password belum sama.</span>}
+            </label>
+          </>
+        )}
+      </div>
+    </ConfirmDialog>
+  )
+}
+
+/** Penetapan peran: kartu peran + menu yang didapat, lalu konfirmasi peran lama → baru. */
+function PeranDialog({ target, roles, onTutup }: { target: AdminUser; roles: Role[]; onTutup: () => void }) {
+  const [roleId, setRoleId] = useState(String(target.role_id))
+  const [namaMaklon, setNamaMaklon] = useState(target.nama_maklon ?? '')
+  const simpan = useSimpanAkun(() => {
+    toast.success(`Peran ${target.username} menjadi ${peran(baru?.nama_role ?? '').label}.`)
+    onTutup()
+  })
+  const baru = roles.find((r) => String(r.id) === roleId)
+  const lama = peran(target.role.nama_role)
+  const keMakloon = baru?.nama_role === 'makloon'
+  const berubah = roleId !== String(target.role_id)
+
+  return (
+    <ConfirmDialog
+      open
+      title={`Tetapkan peran · ${target.nama_maklon ?? target.username}`}
+      description={<>Peran menentukan menu dan aksi yang bisa dipakai akun ini di web & HP. Peran saat ini: <strong>{lama.label}</strong>.</>}
+      confirmLabel={simpan.isPending ? 'Menyimpan...' : berubah ? `Ganti ke ${peran(baru?.nama_role ?? '').label}` : 'Tidak ada perubahan'}
+      loading={simpan.isPending}
+      confirmDisabled={!berubah || (keMakloon && !namaMaklon.trim())}
+      error={simpan.error ? errorMessage(simpan.error) : null}
+      onCancel={onTutup}
+      onConfirm={() => simpan.mutate({ target, body: { role_id: Number(roleId), nama_maklon: keMakloon ? namaMaklon.trim() : null } })}
+    >
+      <div role="radiogroup" aria-label="Peran" className="mt-4 grid max-h-[50vh] gap-2 overflow-y-auto pr-1 sm:grid-cols-2">
+        {roles.map((r) => {
+          const p = peran(r.nama_role)
+          const dipilih = String(r.id) === roleId
+          return (
+            <button key={r.id} type="button" role="radio" aria-checked={dipilih} onClick={() => setRoleId(String(r.id))} className={`rounded-xl border p-3 text-left transition-colors ${dipilih ? 'border-primary bg-primary-tint ring-2 ring-primary/30' : 'border-border bg-white hover:border-primary'}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className={`rounded-md px-2 py-0.5 text-xs font-bold ${p.warna}`}>{p.label}</span>
+                {String(r.id) === String(target.role_id) && <span className="text-[0.65rem] font-bold uppercase text-muted">Saat ini</span>}
+              </div>
+              <p className="mt-1.5 text-xs text-slate-600">{p.tugas}</p>
+              {!!r.menu_web?.length && <p className="mt-1.5 text-[0.68rem] text-muted"><strong>Web:</strong> {r.menu_web.join(', ')}</p>}
+              {!!r.menu_mobile?.length && <p className="text-[0.68rem] text-muted"><strong>HP:</strong> {r.menu_mobile.join(', ')}</p>}
+            </button>
+          )
+        })}
+      </div>
+      {keMakloon && berubah && (
+        <label className="mt-3 block">
+          <span className="label">Nama makloon (wajib untuk peran Makloon)</span>
+          <input className="input" value={namaMaklon} onChange={(e) => setNamaMaklon(e.target.value)} />
+        </label>
+      )}
+      {berubah && target.role.nama_role === 'makloon' && <p className="mt-3 text-xs text-warning">Nama makloon akan dihapus dari akun ini karena perannya bukan Makloon lagi.</p>}
+    </ConfirmDialog>
+  )
+}
+
+function PasswordDialog({ target, onTutup }: { target: AdminUser; onTutup: () => void }) {
+  const [password, setPassword] = useState('')
+  const [ulang, setUlang] = useState('')
+  const reset = useMutation({
+    mutationFn: () => api.patch(`/api/admin/users/${target.id}/reset-password`, { password, password_confirmation: ulang }),
+    onSuccess: () => {
+      toast.success(`Password ${target.username} diganti.`)
+      onTutup()
+    },
+  })
+  return (
+    <ConfirmDialog
+      open
+      title={`Reset password ${target.username}`}
+      description="Sampaikan password baru ke pemilik akun. Password lama langsung tidak berlaku."
+      confirmLabel="Simpan password"
+      loading={reset.isPending}
+      confirmDisabled={password.length < 8 || password !== ulang}
+      error={reset.error ? errorMessage(reset.error) : null}
+      onCancel={onTutup}
+      onConfirm={() => reset.mutate()}
+    >
+      <div className="mt-4 grid gap-3">
+        <label className="block"><span className="label">Password baru (min. 8 karakter)</span><input className="input" type="password" autoComplete="new-password" autoFocus value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+        <label className="block"><span className="label">Ulangi password</span><input className="input" type="password" autoComplete="new-password" value={ulang} onChange={(e) => setUlang(e.target.value)} /></label>
+        {ulang && password !== ulang && <span className="text-xs text-danger">Password belum sama.</span>}
+      </div>
+    </ConfirmDialog>
+  )
+}
+
+function StatusDialog({ target, onTutup }: { target: AdminUser; onTutup: () => void }) {
+  const nonaktifkan = target.is_active
+  const simpan = useSimpanAkun(() => {
+    toast.success(`Akun ${target.username} ${nonaktifkan ? 'dinonaktifkan' : 'diaktifkan kembali'}.`)
+    onTutup()
+  })
+  return (
+    <ConfirmDialog
+      open
+      title={nonaktifkan ? `Nonaktifkan ${target.username}?` : `Aktifkan kembali ${target.username}?`}
+      description={nonaktifkan
+        ? 'Akun tidak bisa login lagi. Riwayat transaksi & audit log yang dibuatnya tetap tersimpan, dan akun bisa diaktifkan kembali kapan saja.'
+        : 'Akun bisa login lagi dengan peran dan password yang sama.'}
+      confirmLabel={nonaktifkan ? 'Nonaktifkan' : 'Aktifkan'}
+      confirmVariant={nonaktifkan ? 'danger' : 'primary'}
+      loading={simpan.isPending}
+      error={simpan.error ? errorMessage(simpan.error) : null}
+      onCancel={onTutup}
+      onConfirm={() => simpan.mutate({ target, body: { is_active: !nonaktifkan } })}
+    />
+  )
+}
+
+function ImportMakloon({ onSelesai }: { onSelesai: () => void }) {
+  const qc = useQueryClient()
+  const [file, setFile] = useState<File | null>(null)
+  const [inputKey, setInputKey] = useState(0)
+  const [hasil, setHasil] = useState<ImportResult | null>(null)
+  const impor = useMutation({
+    mutationFn: async () => {
+      const body = new FormData()
+      body.append('file', file!)
+      return (await api.post<{ data: ImportResult }>('/api/admin/users/import-makloon', body)).data.data
+    },
+    onSuccess: (r) => {
+      setHasil(r)
+      setFile(null)
+      setInputKey((k) => k + 1)
+      toast.success(`Import selesai: ${r.created} baru, ${r.updated} diperbarui.`)
+      void qc.invalidateQueries({ queryKey: ['makloon-options'] })
+      onSelesai()
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  })
+
+  return (
+    <details className="panel group">
+      <summary className="flex cursor-pointer items-center justify-between px-6 py-4">
+        <span>
+          <span className="section-title">Import akun makloon</span>
+          <span className="block text-xs text-muted">Buat banyak akun makloon sekaligus dari CSV/Excel.</span>
+        </span>
+        <span className="text-xs font-bold text-primary group-open:hidden">Buka</span>
+      </summary>
+      <div className="border-t border-border px-6 py-5">
+        <p className="mb-3 text-xs text-slate-500">Kolom: nama_maklon, kecamatan, kabupaten. Kolom username & password boleh kosong (dibuat otomatis).</p>
+        {hasil && (
+          <div className="alert-warning mb-4">
+            Import terakhir: {hasil.created} baru, {hasil.updated} diperbarui. Password bawaan akun baru: <strong>{hasil.default_password}</strong>.
+            {hasil.errors.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-5">{hasil.errors.slice(0, 5).map((e) => <li key={`${e.baris}-${e.pesan}`}>Baris {e.baris}: {e.pesan}</li>)}</ul>}
+          </div>
+        )}
+        <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); impor.mutate() }}>
+          <label className="block min-w-64 flex-1">
+            <span className="label">File CSV/Excel</span>
+            <input key={inputKey} required type="file" accept=".csv,.xlsx,text/csv,text/plain,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="input" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          </label>
+          <button type="submit" disabled={impor.isPending || !file} className="btn btn-primary">{impor.isPending ? 'Mengimport...' : 'Import'}</button>
+        </form>
+      </div>
+    </details>
+  )
+}
+
+/** Admin mengisi jatah koreksi petugas (0-99). Tombol Simpan muncul bila nilai berubah. */
 function JatahKoreksiCell({ target }: { target: AdminUser }) {
   const jatah = useJatahKoreksi(target.id)
   const atur = useAturJatah()
