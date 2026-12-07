@@ -7,6 +7,8 @@ import { useAuth } from '../hooks/useAuth'
 import { useAdminRoles, useAdminUsers, type AdminUser } from '../hooks/useAdminUsers'
 import { Skeleton } from '../components/Skeleton'
 import FormHero from '../components/FormHero'
+import { useAturJatah, useJatahKoreksi } from '../hooks/useKoreksi'
+import { DATA_MILIK, JATAH_MAKS, jatahValid, KOREKSI_DATA_CONTOH } from '../lib/koreksi'
 
 type UserForm = {
   username: string
@@ -365,6 +367,8 @@ export default function AdminUsersPage() {
         <section className="panel overflow-hidden">
           <div className="border-b border-border bg-white px-6 py-5">
             <h2 className="section-title">Daftar User</h2>
+            <p className="mt-1 text-xs text-muted">Jatah koreksi: berapa kali petugas Gudang / UB Jastasma boleh mengoreksi data pengolahannya yang sudah terkunci. Berkurang satu tiap koreksi tersimpan; 0 = terkunci.</p>
+            {KOREKSI_DATA_CONTOH && <p className="mt-2 inline-block rounded-md bg-warning-bg px-3 py-1.5 text-xs text-warning">Data contoh: jatah koreksi belum tersambung ke server dan hilang saat halaman dimuat ulang.</p>}
           </div>
 
           {deleteMutation.error && (
@@ -381,18 +385,19 @@ export default function AdminUsersPage() {
                   <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Role</th>
                   <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Mitra</th>
                   <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Status</th>
+                  <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide" title="Berapa kali petugas boleh mengoreksi datanya yang sudah terkunci (0-99)">Jatah Koreksi</th>
                   <th className="px-5 py-3 text-center text-xs font-bold uppercase tracking-wide">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border bg-white">
                 {loadingUsers && Array.from({ length: 4 }, (_, i) => (
                   <tr key={i}>
-                    <td className="px-5 py-4" colSpan={5}><Skeleton className="h-4 w-full" /></td>
+                    <td className="px-5 py-4" colSpan={6}><Skeleton className="h-4 w-full" /></td>
                   </tr>
                 ))}
                 {!loadingUsers && users.length === 0 && (
                   <tr>
-                    <td className="px-5 py-4 text-gray-400" colSpan={5}>
+                    <td className="px-5 py-4 text-gray-400" colSpan={6}>
                       Belum ada user.
                     </td>
                   </tr>
@@ -419,6 +424,9 @@ export default function AdminUsersPage() {
                       >
                         {target.is_active ? 'Aktif' : 'Nonaktif'}
                       </span>
+                    </td>
+                    <td className="px-5 py-3">
+                      {DATA_MILIK[target.role.nama_role] ? <JatahKoreksiCell target={target} /> : <span className="text-xs text-muted">—</span>}
                     </td>
                     <td className="px-5 py-3">
                       <div className="flex justify-center gap-2">
@@ -480,6 +488,44 @@ export default function AdminUsersPage() {
         </section>
       </div>
       </div>
+    </div>
+  )
+}
+
+/** Admin mengisi jatah koreksi petugas (0-99). Disimpan per baris; tombol Simpan muncul bila nilai berubah. */
+function JatahKoreksiCell({ target }: { target: AdminUser }) {
+  const jatah = useJatahKoreksi(target.id)
+  const atur = useAturJatah()
+  const [isian, setIsian] = useState<string | null>(null)
+  const nilai = isian ?? String(jatah.data ?? '')
+  const angka = jatahValid(nilai)
+  const ubah = (n: number) => setIsian(String(Math.min(JATAH_MAKS, Math.max(0, n))))
+  const simpan = () => angka !== null && atur.mutate({ userId: target.id, jatah: angka }, {
+    onSuccess: () => {
+      toast.success(`Jatah koreksi ${target.username} menjadi ${angka}.`)
+      setIsian(null)
+    },
+    onError: (err) => toast.error(errorMessage(err)),
+  })
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <div className={`flex items-center overflow-hidden rounded-lg border bg-white ${angka === null && nilai !== '' ? 'border-danger' : 'border-border'}`}>
+        <button type="button" className="px-2 py-1 text-sm font-bold text-primary-dark hover:bg-primary-tint disabled:opacity-40" disabled={!angka} onClick={() => ubah((angka ?? 0) - 1)} aria-label={`Kurangi jatah ${target.username}`}>−</button>
+        <input
+          className="w-10 border-x border-border py-1 text-center text-sm font-bold tabular-nums outline-none"
+          inputMode="numeric"
+          maxLength={2}
+          value={nilai}
+          onChange={(e) => setIsian(e.target.value.replace(/\D/g, ''))}
+          onKeyDown={(e) => e.key === 'Enter' && simpan()}
+          aria-label={`Jatah koreksi ${target.username} (0-${JATAH_MAKS})`}
+        />
+        <button type="button" className="px-2 py-1 text-sm font-bold text-primary-dark hover:bg-primary-tint disabled:opacity-40" disabled={angka === JATAH_MAKS} onClick={() => ubah((angka ?? 0) + 1)} aria-label={`Tambah jatah ${target.username}`}>+</button>
+      </div>
+      {isian !== null && angka !== jatah.data && (
+        <button type="button" className="rounded-lg bg-primary px-2.5 py-1 text-xs font-bold text-white disabled:opacity-50" disabled={angka === null || atur.isPending} onClick={simpan}>Simpan</button>
+      )}
     </div>
   )
 }

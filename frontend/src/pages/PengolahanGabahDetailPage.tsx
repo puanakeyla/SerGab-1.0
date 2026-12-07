@@ -5,11 +5,14 @@ import { toast } from 'sonner'
 import ConfirmDialog from '../components/ConfirmDialog'
 import FormHero from '../components/FormHero'
 import GabungMoForm from '../components/pengolahan/GabungMoForm'
+import KoreksiPanel from '../components/pengolahan/KoreksiPanel'
 import MoPengadaanPanel from '../components/pengolahan/MoPengadaanPanel'
 import { DokumenFoto, Field, HglFields, HglRingkas, LhpkFields, LhpkRingkas } from '../components/PengolahanFields'
+import { useAuth } from '../hooks/useAuth'
 import { usePengolahanDetail, type PengolahanGabah, type StatusTahap, type TahapPengolahan } from '../hooks/usePengolahanGabah'
 import api from '../lib/api'
 import { apiErrorMessage } from '../lib/apiError'
+import { DATA_MILIK } from '../lib/koreksi'
 import { bodyHgl, bodyLhpk, hglDari, lhpkDari, TAHAP_LABEL, unggahFotoPengolahan, type FormFields } from '../lib/pengolahan'
 
 /** Keterangan tiap tahap; tahap 1 & 2 bergantung alur (siapa yang input duluan). */
@@ -38,6 +41,8 @@ export default function PengolahanGabahDetailPage() {
   const { id } = useParams()
   const qc = useQueryClient()
   const detail = usePengolahanDetail(id)
+  const { user } = useAuth()
+  const role = user?.role.nama_role ?? ''
   const [terbuka, setTerbuka] = useState<Set<string>>(new Set())
   const [form, setForm] = useState<FormFields | null>(null)
   const [file, setFile] = useState<File | null>(null)
@@ -187,6 +192,9 @@ export default function PengolahanGabahDetailPage() {
                   )}
 
                   {t.tahap === 'pengadaan' && p.mo_id && t.status !== 'belum' && <div className="border-t border-border px-5 py-4"><MoPengadaanPanel moId={p.mo_id} onChanged={segarkan} /></div>}
+
+                  {/* Koreksi hanya untuk pengolahan selesai, di tahap milik petugas yang login (kontrak API #9). */}
+                  {user && p.status === 'selesai' && t.tahap === role && DATA_MILIK[role] && <KoreksiPanel p={p} jenis={DATA_MILIK[role]} userId={user.id} />}
 
                   {isiMo && <div className="border-t border-border px-5 py-4"><GabungMoForm p={p} onChanged={segarkan} /></div>}
 

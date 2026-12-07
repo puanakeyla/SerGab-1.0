@@ -10,6 +10,7 @@ import {
 import { api, pesanKegagalan } from '@/lib/api';
 import { useAuth } from '@/lib/auth';
 import { bacaDraft, hapusBerkas, hapusDraft, simpanDraft } from '@/lib/draftPengolahan';
+import { ambilJatah, DATA_MILIK, kirimKoreksi, KOREKSI_DATA_CONTOH } from '@/lib/koreksi';
 import { ambilFoto, folderDraft, IzinDitolak, kompres } from '@/lib/foto';
 import { useApi } from '@/lib/useApi';
 import { warna } from '@/theme';
@@ -99,6 +100,10 @@ export default function PengolahanDetail() {
                 {/* Operasi meneruskan lewat MO (sama dengan web GabungMoForm). */}
                 {aktif && t.tahap === 'operasi' && (aksi.includes('masuk_mo') || aksi.includes('terima')) && (
                   <Tombol label="Gabungkan LHPK jadi MO →" onPress={() => router.push({ pathname: '/mo', params: { id: String(p.id) } })} />
+                )}
+                {/* Koreksi hanya untuk pengolahan selesai, di tahap milik petugas yang login (kontrak API #9). */}
+                {p.status === 'selesai' && t.tahap === user.role.nama_role && DATA_MILIK[t.tahap] && (
+                  <PanelKoreksi p={p} jenis={DATA_MILIK[t.tahap]} userId={user.id} onBerubah={muatUlang} />
                 )}
                 {aktif && isiJenis && (
                   <FormIsi key={`${p.id}-${p.status}`} p={p} jenis={isiJenis} userId={user.id} onBerubah={muatUlang} />
@@ -322,7 +327,79 @@ function FormIsi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: 'hgl' 
   );
 }
 
+/** Koreksi data terkunci milik petugas. Tiap koreksi tersimpan memakai satu jatah dari Admin. */
+function PanelKoreksi({ p, jenis, userId, onBerubah }: { p: Pengolahan; jenis: 'hgl' | 'lhpk'; userId: number; onBerubah: () => void }) {
+  const [sisa, setSisa] = useState<number | null>(null);
+  const [form, setForm] = useState<Fields | null>(null);
+  const [alasan, setAlasan] = useState('');
+  const [proses, setProses] = useState(false);
+  const label = jenis === 'hgl' ? 'HGL' : 'LHPK';
+  const awal = isianAwal(p, jenis);
+  const berubah = form ? Object.keys(form).filter((k) => form[k] !== (awal[k] ?? '')).length : 0;
+
+  useEffect(() => { void ambilJatah(userId).then(setSisa); }, [userId]);
+
+  async function simpan() {
+    setProses(true);
+    try {
+      const baru = await kirimKoreksi(userId, alasan);
+      setSisa(baru);
+      setForm(null);
+      setAlasan('');
+      Alert.alert('Koreksi tersimpan', `Sisa jatah koreksi Anda ${baru}.`);
+      onBerubah();
+    } catch (e) {
+      Alert.alert('Gagal menyimpan koreksi', pesanKegagalan(e));
+    } finally {
+      setProses(false);
+    }
+  }
+
+  const habis = sisa !== null && sisa <= 0;
+  return (
+    <View style={[gaya.panel, { backgroundColor: '#FDF4E3', marginHorizontal: -12, paddingHorizontal: 12, paddingBottom: 12 }]}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+        <View style={{ flex: 1 }}>
+          <Text style={s.subjudul}>Koreksi data {label}</Text>
+          <Text style={s.redup}>Data terkunci. Tiap koreksi memakai satu jatah.</Text>
+        </View>
+        <View style={[gaya.jatah, habis && { borderColor: warna.danger, backgroundColor: warna.dangerBg }]} accessibilityLabel={`Sisa jatah koreksi ${sisa ?? 'memuat'}`}>
+          <Text style={[gaya.jatahLabel, habis && { color: warna.danger }]}>SISA JATAH</Text>
+          <Text style={[gaya.jatahAngka, habis && { color: warna.danger }]}>{sisa ?? '…'}</Text>
+        </View>
+      </View>
+      {KOREKSI_DATA_CONTOH && <Text style={[s.redup, { color: '#8A5A10' }]}>Data contoh: koreksi belum dikirim ke server.</Text>}
+      {habis && <Text style={s.error}>Jatah koreksi habis. Minta Admin menambah jatah Anda.</Text>}
+      {!form && !habis && <Tombol label={`Koreksi data ${label}`} mati={sisa === null} onPress={() => setForm(awal)} />}
+      {form && (
+        <>
+          <IsianForm fields={jenis === 'hgl' ? HGL_FIELDS : LHPK_FIELDS} values={form} change={(k, v) => setForm({ ...form, [k]: v })} />
+          <Text style={s.label}>Alasan koreksi</Text>
+          <TextInput style={s.input} value={alasan} onChangeText={setAlasan} placeholder="mis. salah ketik kuantum (min. 5 karakter)" multiline maxLength={500} accessibilityLabel="Alasan koreksi" />
+          <Text style={s.redup}>{berubah ? `${berubah} isian diubah` : 'Belum ada isian yang diubah'}</Text>
+          <View style={{ flexDirection: 'row', gap: 10 }}>
+            <View style={{ flex: 1 }}><Tombol garis label="Batal" mati={proses} onPress={() => { setForm(null); setAlasan(''); }} /></View>
+            <View style={{ flex: 1 }}>
+              <Tombol
+                label={proses ? 'Menyimpan...' : 'Simpan koreksi'}
+                mati={proses || berubah === 0 || alasan.trim().length < 5}
+                onPress={() => Alert.alert(`Simpan koreksi ${label}?`, `Jatah koreksi berkurang ${sisa} → ${(sisa ?? 1) - 1}.`, [
+                  { text: 'Batal', style: 'cancel' },
+                  { text: 'Simpan', onPress: () => void simpan() },
+                ])}
+              />
+            </View>
+          </View>
+        </>
+      )}
+    </View>
+  );
+}
+
 const gaya = {
+  jatah: { alignItems: 'center' as const, borderWidth: 1, borderColor: warna.primary, borderRadius: 8, paddingVertical: 4, paddingHorizontal: 10, backgroundColor: '#fff' },
+  jatahLabel: { fontSize: 9, fontWeight: '700' as const, color: warna.primary, letterSpacing: 0.5 },
+  jatahAngka: { fontSize: 20, fontWeight: '800' as const, color: warna.primary },
   panel: { gap: 8, borderTopWidth: 1, borderTopColor: warna.garis, paddingTop: 10 },
   lingkar: { width: 30, height: 30, borderRadius: 15, borderWidth: 1, borderColor: warna.garis, textAlign: 'center' as const, textAlignVertical: 'center' as const, lineHeight: 28, color: warna.teksRedup, fontWeight: '700' as const, overflow: 'hidden' as const },
   lingkarSelesai: { backgroundColor: '#1E6B4F', borderColor: '#1E6B4F', color: '#fff' },
