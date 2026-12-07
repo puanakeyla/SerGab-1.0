@@ -11,15 +11,17 @@ import { warna } from '@/theme';
 /** Daftar notifikasi dengan penanda belum dibaca (pola Konekto Bulog). Semua role. */
 export default function LayarNotifikasi() {
   const { user } = useAuth();
-  const { data, error, loading, muatUlang } = useApi<DaftarNotifikasi>('/notifikasi?limit=50');
   const [hanyaBaru, setHanyaBaru] = useState(false);
+  // Tab "Belum dibaca" disaring server: menyaring 50 item terbaru di HP melewatkan yang lebih lama.
+  const { data, error, loading, muatUlang } = useApi<DaftarNotifikasi>(`/notifikasi?limit=50${hanyaBaru ? '&belum_dibaca=1' : ''}`);
   // Penanda dibaca lokal supaya titik hilang seketika, tanpa menunggu muat ulang.
   const [dibaca, setDibaca] = useState<Set<number>>(new Set());
   const [semuaDibaca, setSemuaDibaca] = useState(false);
 
   const belum = (n: Notifikasi) => !n.read_at && !dibaca.has(n.id) && !semuaDibaca;
   const items = (data?.data ?? []).filter((n) => !hanyaBaru || belum(n));
-  const jumlahBelum = (data?.data ?? []).filter(belum).length;
+  // Dari unread_count server (seluruh notifikasi), dikurangi yang baru saja dibuka di layar ini.
+  const jumlahBelum = semuaDibaca ? 0 : Math.max(0, (data?.unread_count ?? 0) - dibaca.size);
 
   function buka(n: Notifikasi) {
     if (belum(n)) {

@@ -17,13 +17,12 @@ function waktu(value: string) {
 export default function NotifikasiPage() {
   const navigate = useNavigate()
   const [hanyaBaru, setHanyaBaru] = useState(false)
-  const { data, isLoading } = useNotifikasi(true, 50)
+  const { data, isLoading } = useNotifikasi(true, 50, hanyaBaru)
   const markRead = useMarkNotifikasiRead()
   const markAllRead = useMarkAllNotifikasiRead()
 
-  const semua = data?.data ?? []
+  const items = data?.data ?? []
   const unread = data?.unread_count ?? 0
-  const items = hanyaBaru ? semua.filter((item) => !item.read_at) : semua
 
   const buka = (item: NotifikasiItem) => {
     if (!item.read_at) markRead.mutate(item.id)
@@ -77,7 +76,7 @@ export default function NotifikasiPage() {
           )
         })}
       </ul>
-      {semua.length === 50 && <p className="mt-3 text-center text-xs text-muted">Menampilkan 50 notifikasi terbaru.</p>}
+      {items.length === 50 && <p className="mt-3 text-center text-xs text-muted">Menampilkan 50 notifikasi terbaru.</p>}
     </div>
   )
 }

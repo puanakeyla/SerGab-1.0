@@ -13,8 +13,11 @@ class NotifikasiController extends Controller
         $user = $request->user();
         $limit = min(max($request->integer('limit', 15), 1), 50);
 
+        // `belum_dibaca=1` disaring di server: menyaring di klien hanya melihat `limit` item
+        // terbaru, sehingga notifikasi belum dibaca yang lebih lama tidak pernah muncul.
         $items = Notifikasi::with(['actor.role'])
             ->where('user_id', $user->id)
+            ->when($request->boolean('belum_dibaca'), fn ($q) => $q->whereNull('read_at'))
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->limit($limit)
@@ -45,7 +48,9 @@ class NotifikasiController extends Controller
 
     public function markRead(Request $request, Notifikasi $notifikasi)
     {
-        abort_unless($notifikasi->user_id === $request->user()->id, 403);
+        // 404, bukan 403: notifikasi milik orang lain diperlakukan seolah tidak ada, supaya ID
+        // berurutan tidak bisa dipakai menebak notifikasi user lain.
+        abort_unless($notifikasi->user_id === $request->user()->id, 404);
 
         if ($notifikasi->read_at === null) {
             $notifikasi->read_at = now();

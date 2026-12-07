@@ -176,6 +176,19 @@ class PengolahanGabahWorkflowTest extends TestCase
             ->assertJsonPath('data.status', 'menunggu_review');
 
         $this->assertDatabaseCount('riwayat_penolakan', 2);
+
+        // KF-08: tiap pindah tahap memberi tahu role yang kini harus bertindak.
+        $notif = fn (User $u, string $judul) => \App\Models\Notifikasi::where('user_id', $u->id)
+            ->where('tipe', 'pengolahan_gabah')->where('judul', $judul)->get();
+        $this->assertTrue($notif($this->ubj, 'Pengolahan menunggu diperiksa')->isNotEmpty());
+        $this->assertTrue($notif($this->gudangUser, 'Data diterima dan dikunci')->isNotEmpty());
+        $ditolak = $notif($this->gudangUser, 'Pengolahan ditolak dan perlu diperbaiki')->first();
+        $this->assertStringContainsString('Periksa kembali nota timbang', $ditolak->pesan);
+        $this->assertSame($id, $ditolak->data['pengolahan_gabah_id']);
+        $this->assertTrue($notif($this->ubj, 'Pengolahan ditolak dan perlu diperbaiki')->isNotEmpty());
+        $this->assertTrue($notif($this->operasi, 'Pengolahan menunggu diperiksa')->isNotEmpty());
+        // Pelaku tidak menerima notifikasi aksinya sendiri.
+        $this->assertFalse($notif($this->gudangUser, 'Pengolahan menunggu diperiksa')->isNotEmpty());
     }
 
     public function test_role_yang_salah_dan_lompatan_tahap_ditolak(): void

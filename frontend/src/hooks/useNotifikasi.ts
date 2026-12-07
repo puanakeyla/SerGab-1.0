@@ -20,13 +20,15 @@ export function tautanNotifikasi(item: NotifikasiItem) {
   return id ? `/pengolahan-gabah/${id}` : null
 }
 
-export function useNotifikasi(enabled = true, limit = 15) {
+/** `belumDibaca` disaring server (`?belum_dibaca=1`), bukan di browser: menyaring di klien hanya
+ * melihat `limit` item terbaru, jadi notifikasi belum dibaca yang lebih lama tidak pernah muncul. */
+export function useNotifikasi(enabled = true, limit = 15, belumDibaca = false) {
   return useQuery({
-    queryKey: ['notifikasi', limit],
+    queryKey: ['notifikasi', limit, belumDibaca],
     enabled,
     refetchInterval: 30000,
     queryFn: async () => {
-      const { data } = await api.get<{ data: NotifikasiItem[]; unread_count: number }>('/api/notifikasi', { params: { limit } })
+      const { data } = await api.get<{ data: NotifikasiItem[]; unread_count: number }>('/api/notifikasi', { params: { limit, ...(belumDibaca ? { belum_dibaca: 1 } : {}) } })
       return data
     },
   })
