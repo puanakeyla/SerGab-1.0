@@ -14,6 +14,7 @@ use App\Http\Controllers\Api\MonitoringController;
 use App\Http\Controllers\Api\NotifikasiController;
 use App\Http\Controllers\Api\PengadaanController;
 use App\Http\Controllers\Api\PengolahanGabahController;
+use App\Http\Controllers\Api\PengolahanMonitoringController;
 use App\Http\Controllers\Api\TransaksiController;
 use Illuminate\Support\Facades\Route;
 
@@ -42,6 +43,12 @@ Route::middleware(['auth:sanctum', 'user.aktif', 'idempotency'])->group(function
         Route::get('/gudang-options', [PengolahanGabahController::class, 'gudangOptions']);
         Route::get('/pengolahan-gabah', [PengolahanGabahController::class, 'index']);
         Route::get('/pengolahan-gabah/{pengolahanGabah}', [PengolahanGabahController::class, 'show']);
+    });
+    // Monitoring Pengolahan Gabah (KF-11): angka seluruh mitra, jadi admin saja.
+    Route::middleware('role:admin')->prefix('pengolahan-gabah/monitoring')->group(function () {
+        Route::get('/ringkasan', [PengolahanMonitoringController::class, 'ringkasan']);
+        Route::get('/sebaran-tahap', [PengolahanMonitoringController::class, 'sebaranTahap']);
+        Route::get('/tren-bulanan', [PengolahanMonitoringController::class, 'trenBulanan']);
     });
     Route::post('/pengolahan-gabah', [PengolahanGabahController::class, 'store'])
         ->middleware('role:gudang|ub_jastasma');
