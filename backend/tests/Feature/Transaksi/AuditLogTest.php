@@ -91,6 +91,23 @@ class AuditLogTest extends TestCase
         $response->assertJsonPath('data.0.username', $this->admin->username);
     }
 
+    public function test_filter_audit_log_role_modul_tanggal_dan_kata_kunci(): void
+    {
+        $lama = AuditLog::create(['user_id' => $this->jemputPangan->id, 'transaksi_id' => null, 'aksi' => 'submit_stage', 'detail' => []]);
+        $lama->forceFill(['created_at' => '2026-01-05 10:00:00'])->save();
+        AuditLog::create(['user_id' => $this->admin->id, 'aksi' => 'admin_user_create', 'detail' => []]);
+        AuditLog::create(['user_id' => $this->makloon->id, 'aksi' => 'terima', 'detail' => []]);
+
+        Sanctum::actingAs($this->admin);
+        $aksi = fn (string $query) => collect($this->getJson('/api/admin/audit-logs?'.$query)->assertOk()->json('data'))->pluck('aksi')->all();
+
+        $this->assertSame(['admin_user_create'], $aksi('modul=admin'));
+        $this->assertSame(['terima'], $aksi('role=makloon'));
+        $this->assertSame(['submit_stage'], $aksi('sampai=2026-01-31'));
+        $this->assertSame(['terima'], $aksi('q='.$this->makloon->username));
+        $this->getJson('/api/admin/audit-logs?dari=2026-02-01&sampai=2026-01-01')->assertUnprocessable();
+    }
+
     private function buatUser(string $role): User
     {
         return User::create([

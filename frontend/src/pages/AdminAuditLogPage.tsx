@@ -1,6 +1,6 @@
-import { useState } from 'react'
-import { Navigate } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { Fragment, useDeferredValue, useState } from 'react'
+import { Link, Navigate } from 'react-router-dom'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import api from '../lib/api'
 import { useAuth } from '../hooks/useAuth'
 import { SkeletonTable } from '../components/Skeleton'
@@ -9,6 +9,8 @@ import FormHero from '../components/FormHero'
 type AuditLog = {
   id: number
   transaksi_id: string | null
+  pengolahan_gabah_id: number | null
+  mo_id: number | null
   user_id: number | null
   username: string | null
   role: string | null
@@ -22,6 +24,9 @@ type Paginated<T> = {
   meta: {
     current_page: number
     last_page: number
+    from: number | null
+    to: number | null
+    total: number
   }
 }
 
@@ -34,6 +39,8 @@ const ROLE_LABELS: Record<string, string> = {
   ub_jastasma: 'UB Jastasma',
   pengadaan: 'Pengadaan',
   keuangan: 'Keuangan',
+  gudang: 'Gudang',
+  operasi: 'Operasi',
 }
 
 const STAGE_LABELS: Record<string, string> = {
@@ -42,6 +49,8 @@ const STAGE_LABELS: Record<string, string> = {
   ub_jastasma: 'UB Jastasma',
   pengadaan: 'Pengadaan',
   keuangan: 'Keuangan',
+  gudang: 'Gudang',
+  operasi: 'Operasi',
 }
 
 // Label grup (level-1 pada snapshot rekap) untuk memperjelas asal field pada diff.
@@ -90,6 +99,17 @@ const FIELD_LABELS: Record<string, string> = {
   role_id: 'Role (ID)',
   nama_maklon: 'Nama Makloon',
   is_active: 'Status Aktif',
+  tanggal_terima: 'Tanggal Terima',
+  hgl_kg: 'HGL (kg)',
+  estimasi_gabah_kg: 'Estimasi Gabah (kg)',
+  no_lhpk: 'No. LHPK',
+  tanggal_lhpk: 'Tanggal LHPK',
+  kuantum_olah_kg: 'Kuantum Olah (kg)',
+  broken_kg: 'Broken (kg)',
+  menir_kg: 'Menir (kg)',
+  katul_kg: 'Katul (kg)',
+  kode_gudang: 'Kode Gudang',
+  nama_gudang: 'Nama Gudang',
 }
 
 // ---- Kategori aksi (warna tag) --------------------------------------------
@@ -123,8 +143,12 @@ function roleLabel(value: string | null) {
   return ROLE_LABELS[value] ?? value.replaceAll('_', ' ')
 }
 
+type Modul = 'transaksi' | 'pengolahan' | 'admin'
+
 type AksiConfig = {
   kategori: Kategori
+  // Grup di filter; sama dengan nilai `modul` yang diterima backend.
+  modul?: Modul
   // Label singkat untuk dropdown filter.
   label: string
   // Kalimat lengkap untuk feed.
@@ -134,46 +158,55 @@ type AksiConfig = {
 const AKSI_CONFIG: Record<string, AksiConfig> = {
   submit_stage: {
     kategori: 'isi',
+    modul: 'transaksi',
     label: 'Isi & kirim data tahap',
     kalimat: (log) => `Mengisi & mengirim data tahap ${stageLabel(d(log.detail, 'stage'))}`,
   },
   terima: {
     kategori: 'terima',
+    modul: 'transaksi',
     label: 'Terima tahap',
     kalimat: (log) => `Menerima & mengunci data tahap ${stageLabel(d(log.detail, 'stage'))}`,
   },
   tolak: {
     kategori: 'tolak',
+    modul: 'transaksi',
     label: 'Tolak tahap',
     kalimat: (log) => `Menolak data tahap ${stageLabel(d(log.detail, 'stage'))} dan mengembalikannya untuk revisi`,
   },
   terima_po: {
     kategori: 'terima',
+    modul: 'transaksi',
     label: 'Setujui PO',
     kalimat: () => 'Menyetujui PO',
   },
   tolak_po: {
     kategori: 'tolak',
+    modul: 'transaksi',
     label: 'Tolak PO',
     kalimat: () => 'Menolak PO dan mengembalikannya untuk revisi',
   },
   gabungkan_po: {
     kategori: 'gabung',
+    modul: 'transaksi',
     label: 'Gabungkan PO',
     kalimat: (log) => `Menggabungkan transaksi menjadi PO ${d(log.detail, 'no_po') || '(baru)'}`,
   },
   update_po: {
     kategori: 'ubah',
+    modul: 'transaksi',
     label: 'Ubah data PO',
     kalimat: (log) => `Mengubah data PO ${d(log.detail, 'no_po') || ''}`.trim(),
   },
   isi_nomor_in: {
     kategori: 'isi',
+    modul: 'transaksi',
     label: 'Isi No. IN',
     kalimat: () => 'Mengisi No. IN pada PO',
   },
   update_pembayaran: {
     kategori: 'bayar',
+    modul: 'transaksi',
     label: 'Catat pembayaran',
     kalimat: (log) => {
       const spp = d(log.detail, 'no_spp')
@@ -182,53 +215,147 @@ const AKSI_CONFIG: Record<string, AksiConfig> = {
   },
   admin_rekap_update: {
     kategori: 'ubah',
+    modul: 'admin',
     label: 'Edit data transaksi (admin)',
     kalimat: () => 'Mengedit data transaksi terkunci lewat rekap admin',
   },
   rekap_update_akses: {
     kategori: 'ubah',
+    modul: 'transaksi',
     label: 'Perbaikan data (akses sementara)',
     kalimat: (log) => `Memperbaiki data tahap ${d(log.detail, 'role') || 'sendiri'} lewat akses yang dibuka Admin`,
   },
   admin_akses_edit_buka: {
     kategori: 'ubah',
+    modul: 'admin',
     label: 'Buka akses perbaikan',
     kalimat: (log) => `Membuka akses perbaikan data untuk user "${d(log.detail, 'username')}"`,
   },
   admin_akses_edit_kunci: {
     kategori: 'ubah',
+    modul: 'admin',
     label: 'Kunci akses perbaikan',
     kalimat: (log) => `Mengunci kembali akses perbaikan data user "${d(log.detail, 'username')}"`,
   },
   admin_rekap_delete: {
     kategori: 'hapus',
+    modul: 'admin',
     label: 'Hapus transaksi (admin)',
     kalimat: () => 'Menghapus transaksi beserta data tahapnya',
   },
   admin_makloon_import: {
     kategori: 'impor',
+    modul: 'admin',
     label: 'Impor makloon',
     kalimat: (log) => `Mengimpor data makloon: ${d(log.detail, 'created') || 0} dibuat, ${d(log.detail, 'updated') || 0} diperbarui, ${d(log.detail, 'errors') || 0} gagal`,
   },
   admin_user_create: {
     kategori: 'buat',
+    modul: 'admin',
     label: 'Buat user',
     kalimat: (log) => `Membuat user "${d(log.detail, 'username')}" (${roleLabel(d(log.detail, 'role') || null)})`,
   },
   admin_user_update: {
     kategori: 'ubah',
+    modul: 'admin',
     label: 'Ubah user',
     kalimat: (log) => `Mengubah data user${d(log.detail, 'password_changed') === 'true' || log.detail?.password_changed === true ? ' (termasuk reset password)' : ''}`,
   },
   admin_user_reset_password: {
     kategori: 'ubah',
+    modul: 'admin',
     label: 'Reset password',
     kalimat: (log) => `Mereset password user "${d(log.detail, 'username')}"`,
   },
   admin_user_deactivate: {
     kategori: 'hapus',
+    modul: 'admin',
     label: 'Nonaktifkan user',
     kalimat: (log) => `Menonaktifkan user "${d(log.detail, 'username')}"`,
+  },
+  save_stage_draft: {
+    kategori: 'isi',
+    modul: 'transaksi',
+    label: 'Simpan draft tahap',
+    kalimat: (log) => `Menyimpan draft data tahap ${stageLabel(d(log.detail, 'stage'))}`,
+  },
+  buat_pengolahan_gabah: {
+    kategori: 'buat',
+    modul: 'pengolahan',
+    label: 'Buat pengolahan',
+    kalimat: (log) => `Membuat pengolahan gabah alur ${d(log.detail, 'alur')}`,
+  },
+  simpan_draft_pengolahan_gabah: {
+    kategori: 'isi',
+    modul: 'pengolahan',
+    label: 'Simpan draft pengolahan',
+    kalimat: (log) => `Menyimpan draft ${d(log.detail, 'jenis_data').toUpperCase() || 'data'} tahap ${stageLabel(d(log.detail, 'tahap'))}`,
+  },
+  kirim_pengolahan_gabah: {
+    kategori: 'isi',
+    modul: 'pengolahan',
+    label: 'Kirim data pengolahan',
+    kalimat: (log) => `Mengirim data ${d(log.detail, 'jenis_data').toUpperCase()} ke ${stageLabel(d(log.detail, 'current_stage'))}`,
+  },
+  terima_pengolahan_gabah: {
+    kategori: 'terima',
+    modul: 'pengolahan',
+    label: 'Terima pengolahan',
+    kalimat: (log) => `Menerima & mengunci data tahap ${stageLabel(d(log.detail, 'tahap_diperiksa'))}`,
+  },
+  tolak_pengolahan_gabah: {
+    kategori: 'tolak',
+    modul: 'pengolahan',
+    label: 'Tolak pengolahan',
+    kalimat: (log) => `Menolak pengolahan dan mengembalikannya ke ${stageLabel(d(log.detail, 'current_stage'))}`,
+  },
+  koreksi_pengolahan_gabah: {
+    kategori: 'ubah',
+    modul: 'pengolahan',
+    label: 'Koreksi data terkunci',
+    kalimat: (log) => `Mengoreksi data ${d(log.detail, 'jenis_data').toUpperCase()} yang sudah terkunci (memakai 1 jatah)`,
+  },
+  buat_mo: {
+    kategori: 'gabung',
+    modul: 'pengolahan',
+    label: 'Buat MO',
+    kalimat: (log) => `Menggabungkan pengolahan menjadi MO ${d(log.detail, 'no_mo')}`.trim(),
+  },
+  kirim_mo: {
+    kategori: 'isi',
+    modul: 'pengolahan',
+    label: 'Kirim MO',
+    kalimat: () => 'Mengirim MO ke Pengadaan',
+  },
+  terima_mo: {
+    kategori: 'terima',
+    modul: 'pengolahan',
+    label: 'Setujui MO',
+    kalimat: (log) => `Menyetujui MO dan menerbitkan Nomor OUT ${d(log.detail, 'no_out')}`.trim(),
+  },
+  admin_kuota_koreksi: {
+    kategori: 'ubah',
+    modul: 'admin',
+    label: 'Atur jatah koreksi',
+    kalimat: (log) => `Mengubah jatah koreksi "${d(log.detail, 'username')}" dari ${d(log.detail, 'before') || 0} menjadi ${d(log.detail, 'after') || 0}`,
+  },
+  admin_gudang_create: {
+    kategori: 'buat',
+    modul: 'admin',
+    label: 'Tambah gudang',
+    kalimat: (log) => `Menambahkan gudang ${d(log.detail, 'kode_gudang')}`.trim(),
+  },
+  admin_gudang_update: {
+    kategori: 'ubah',
+    modul: 'admin',
+    label: 'Ubah gudang',
+    kalimat: () => 'Mengubah data gudang',
+  },
+  admin_gudang_delete: {
+    kategori: 'hapus',
+    modul: 'admin',
+    label: 'Hapus gudang',
+    kalimat: (log) => `Menghapus gudang ${d(log.detail, 'kode_gudang')}`.trim(),
   },
 }
 
@@ -309,79 +436,170 @@ function formatDateTime(value: string) {
 
 // ---- Halaman ---------------------------------------------------------------
 
+type Filter = { q: string; aksi: string; role: string; modul: '' | Modul; dari: string; sampai: string }
+const FILTER_KOSONG: Filter = { q: '', aksi: '', role: '', modul: '', dari: '', sampai: '' }
+
+const MODUL_LABEL: Record<Modul, string> = { transaksi: 'Transaksi TJP/MPP', pengolahan: 'Pengolahan & MO', admin: 'Administrasi' }
+
+function hariIniMinus(hari: number) {
+  const t = new Date()
+  t.setDate(t.getDate() - hari)
+  return t.toISOString().slice(0, 10)
+}
+
+const RENTANG_CEPAT = [
+  { label: 'Hari ini', dari: () => hariIniMinus(0) },
+  { label: '7 hari', dari: () => hariIniMinus(6) },
+  { label: '30 hari', dari: () => hariIniMinus(29) },
+]
+
 export default function AdminAuditLogPage() {
   const { user } = useAuth()
   const [page, setPage] = useState(1)
-  const [transaksiId, setTransaksiId] = useState('')
-  const [aksi, setAksi] = useState('')
+  const [perPage, setPerPage] = useState(20)
+  const [filter, setFilterState] = useState<Filter>(FILTER_KOSONG)
+  const q = useDeferredValue(filter.q.trim())
+  const setFilter = (ubah: Partial<Filter>) => {
+    setPage(1)
+    setFilterState((f) => ({ ...f, ...ubah }))
+  }
 
-  const { data, isLoading } = useQuery({
-    queryKey: ['admin-audit-logs', page, transaksiId, aksi],
-    queryFn: async () => {
-      const res = await api.get<Paginated<AuditLog>>('/api/admin/audit-logs', {
-        params: {
-          page,
-          per_page: 20,
-          ...(transaksiId.trim() ? { transaksi_id: transaksiId.trim() } : {}),
-          ...(aksi.trim() ? { aksi: aksi.trim() } : {}),
-        },
-      })
-      return res.data
-    },
+  const params = Object.fromEntries(
+    Object.entries({ ...filter, q, page, per_page: perPage }).filter(([, v]) => v !== ''),
+  )
+  const tanggalTerbalik = !!filter.dari && !!filter.sampai && filter.dari > filter.sampai
+
+  const { data, isLoading, isFetching, error } = useQuery({
+    queryKey: ['admin-audit-logs', params],
+    enabled: !tanggalTerbalik,
+    placeholderData: keepPreviousData,
+    queryFn: async () => (await api.get<Paginated<AuditLog>>('/api/admin/audit-logs', { params })).data,
   })
 
   if (user?.role.nama_role !== 'admin') return <Navigate to="/" replace />
 
   const logs = data?.data ?? []
-  const currentPage = data?.meta.current_page ?? page
-  const lastPage = data?.meta.last_page ?? 1
+  const meta = data?.meta
+  const currentPage = meta?.current_page ?? page
+  const lastPage = meta?.last_page ?? 1
+  const jumlahFilter = Object.entries(filter).filter(([, v]) => v !== '').length
+  const opsiAksi = Object.entries(AKSI_CONFIG).filter(([, cfg]) => !filter.modul || cfg.modul === filter.modul)
 
   return (
     <div className="min-h-screen bg-surface">
-      <FormHero title="Riwayat Aktivitas" subtitle="Catatan siapa melakukan apa dan kapan — di seluruh alur transaksi dan administrasi." badge="Administrator" />
+      <FormHero title="Audit Log" subtitle="Catatan siapa melakukan apa dan kapan — di seluruh alur transaksi, pengolahan, dan administrasi." badge="Administrator" />
 
-      <div className="relative mx-auto -mt-16 max-w-4xl px-6 pb-16">
-        <section className="panel panel-pad mb-6 @container">
-          <div className="grid gap-4 @md:grid-cols-[1fr_240px_auto] @md:items-end">
+      <div className="relative mx-auto -mt-16 max-w-7xl space-y-5 px-6 pb-16">
+        <section className="panel panel-pad space-y-4">
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-[2fr_1.4fr_1fr_1fr_1fr]">
             <label className="block">
-              <span className="label">ID Transaksi</span>
-              <input className="input" placeholder="00001/07/2026/TJP" value={transaksiId} onChange={(event) => { setPage(1); setTransaksiId(event.target.value) }} />
+              <span className="label">Cari</span>
+              <input className="input" placeholder="ID transaksi atau username" value={filter.q} onChange={(e) => setFilter({ q: e.target.value })} />
             </label>
             <label className="block">
               <span className="label">Jenis aktivitas</span>
-              <select className="input" value={aksi} onChange={(event) => { setPage(1); setAksi(event.target.value) }}>
+              <select className="input" value={filter.aksi} onChange={(e) => setFilter({ aksi: e.target.value })}>
                 <option value="">Semua aktivitas</option>
-                {Object.entries(AKSI_CONFIG).map(([key, cfg]) => (
-                  <option key={key} value={key}>{cfg.label}</option>
-                ))}
+                {(Object.keys(MODUL_LABEL) as Modul[]).map((m) => {
+                  const isi = opsiAksi.filter(([, cfg]) => cfg.modul === m)
+                  return isi.length > 0 && (
+                    <optgroup key={m} label={MODUL_LABEL[m]}>
+                      {isi.map(([key, cfg]) => <option key={key} value={key}>{cfg.label}</option>)}
+                    </optgroup>
+                  )
+                })}
               </select>
             </label>
-            <button type="button" className="btn btn-ghost" onClick={() => { setPage(1); setTransaksiId(''); setAksi('') }}>
-              Reset
-            </button>
+            <label className="block">
+              <span className="label">Role pelaku</span>
+              <select className="input" value={filter.role} onChange={(e) => setFilter({ role: e.target.value })}>
+                <option value="">Semua role</option>
+                {Object.entries(ROLE_LABELS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+              </select>
+            </label>
+            <label className="block">
+              <span className="label">Dari tanggal</span>
+              <input className="input" type="date" value={filter.dari} max={filter.sampai || undefined} onChange={(e) => setFilter({ dari: e.target.value })} />
+            </label>
+            <label className="block">
+              <span className="label">Sampai tanggal</span>
+              <input className="input" type="date" value={filter.sampai} min={filter.dari || undefined} onChange={(e) => setFilter({ sampai: e.target.value })} />
+            </label>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-4">
+            <span className="mr-1 text-xs font-bold uppercase tracking-wide text-muted">Modul</span>
+            {(['', 'transaksi', 'pengolahan', 'admin'] as const).map((m) => (
+              <button
+                key={m || 'semua'}
+                type="button"
+                aria-pressed={filter.modul === m}
+                className={`rounded-full border px-3 py-1 text-xs font-semibold transition-colors ${filter.modul === m ? 'border-primary bg-primary text-white' : 'border-border bg-white text-slate-600 hover:border-primary'}`}
+                onClick={() => setFilter({ modul: m, aksi: m && filter.aksi && AKSI_CONFIG[filter.aksi]?.modul !== m ? '' : filter.aksi })}
+              >
+                {m ? MODUL_LABEL[m] : 'Semua'}
+              </button>
+            ))}
+            <span className="mx-1 hidden h-5 w-px bg-border sm:block" />
+            {RENTANG_CEPAT.map((r) => (
+              <button key={r.label} type="button" className="rounded-full border border-border bg-white px-3 py-1 text-xs font-semibold text-slate-600 hover:border-primary" onClick={() => setFilter({ dari: r.dari(), sampai: hariIniMinus(0) })}>
+                {r.label}
+              </button>
+            ))}
+            {jumlahFilter > 0 && (
+              <button type="button" className="ml-auto text-xs font-bold text-danger hover:underline" onClick={() => { setPage(1); setFilterState(FILTER_KOSONG) }}>
+                Hapus {jumlahFilter} filter
+              </button>
+            )}
+          </div>
+          {tanggalTerbalik && <p className="text-sm text-danger">Tanggal "dari" tidak boleh setelah tanggal "sampai".</p>}
         </section>
 
         <section className="panel overflow-hidden">
-          <div className="flex items-center justify-between border-b border-border p-6">
-            <h2 className="section-title">Riwayat aktivitas</h2>
-            <span className="badge">Halaman {currentPage}/{lastPage}</span>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-6 py-4">
+            <div>
+              <h2 className="section-title">Riwayat aktivitas</h2>
+              <p className="text-xs text-muted">{meta ? `${new Intl.NumberFormat('id-ID').format(meta.total)} aktivitas tercatat${jumlahFilter ? ' sesuai filter' : ''}` : 'Memuat...'}</p>
+            </div>
+            {isFetching && !isLoading && <span className="text-xs text-muted">Memperbarui...</span>}
           </div>
 
-          {isLoading && <div className="p-6"><SkeletonTable rows={6} /></div>}
-          {!isLoading && logs.length === 0 && <div className="p-8 text-center text-gray-400">Belum ada aktivitas tercatat.</div>}
+          {error && <div className="alert-danger rounded-none px-6 py-3">Gagal memuat audit log.</div>}
 
-          {!isLoading && logs.length > 0 && (
-            <ol className="divide-y divide-border">
-              {logs.map((log) => <AuditItem key={log.id} log={log} />)}
-            </ol>
-          )}
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[900px] text-sm">
+              <thead className="bg-primary-tint text-left text-primary-dark">
+                <tr>
+                  <th className="w-40 px-5 py-3 text-xs font-bold uppercase tracking-wide">Waktu</th>
+                  <th className="w-44 px-5 py-3 text-xs font-bold uppercase tracking-wide">Pengguna</th>
+                  <th className="px-5 py-3 text-xs font-bold uppercase tracking-wide">Aktivitas</th>
+                  <th className="w-48 px-5 py-3 text-xs font-bold uppercase tracking-wide">Objek</th>
+                  <th className="w-32 px-5 py-3 text-xs font-bold uppercase tracking-wide">Detail</th>
+                </tr>
+              </thead>
+              <tbody className={`divide-y divide-border bg-white ${isFetching && !isLoading ? 'opacity-60' : ''}`}>
+                {isLoading && <tr><td colSpan={5} className="p-6"><SkeletonTable rows={6} /></td></tr>}
+                {!isLoading && logs.length === 0 && (
+                  <tr><td colSpan={5} className="px-5 py-10 text-center text-muted">{jumlahFilter ? 'Tidak ada aktivitas yang cocok dengan filter.' : 'Belum ada aktivitas tercatat.'}</td></tr>
+                )}
+                {logs.map((log) => <AuditRow key={log.id} log={log} />)}
+              </tbody>
+            </table>
+          </div>
 
-          <div className="flex items-center justify-between border-t border-border px-6 py-4 text-sm">
-            <span className="text-gray-500">Halaman {currentPage} dari {lastPage}</span>
-            <div className="flex gap-2">
-              <button className="btn btn-ghost" disabled={currentPage <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))}>Sebelumnya</button>
-              <button className="btn btn-primary" disabled={currentPage >= lastPage} onClick={() => setPage((value) => value + 1)}>Berikutnya</button>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-6 py-4 text-sm">
+            <div className="flex items-center gap-3 text-muted">
+              <span>{meta?.total ? `Menampilkan ${meta.from}–${meta.to} dari ${meta.total}` : 'Tidak ada data'}</span>
+              <select className="input h-8 w-auto py-0 text-xs" value={perPage} onChange={(e) => { setPage(1); setPerPage(Number(e.target.value)) }} aria-label="Baris per halaman">
+                {[20, 50, 100].map((n) => <option key={n} value={n}>{n} / halaman</option>)}
+              </select>
+            </div>
+            <div className="flex items-center gap-2">
+              <button className="btn btn-ghost" disabled={currentPage <= 1} onClick={() => setPage(1)}>«</button>
+              <button className="btn btn-ghost" disabled={currentPage <= 1} onClick={() => setPage((v) => Math.max(1, v - 1))}>Sebelumnya</button>
+              <span className="badge">Halaman {currentPage}/{lastPage}</span>
+              <button className="btn btn-ghost" disabled={currentPage >= lastPage} onClick={() => setPage((v) => v + 1)}>Berikutnya</button>
+              <button className="btn btn-ghost" disabled={currentPage >= lastPage} onClick={() => setPage(lastPage)}>»</button>
             </div>
           </div>
         </section>
@@ -390,68 +608,72 @@ export default function AdminAuditLogPage() {
   )
 }
 
-function AuditItem({ log }: { log: AuditLog }) {
+function Objek({ log }: { log: AuditLog }) {
+  if (log.transaksi_id) return <Link className="font-mono text-xs font-semibold text-primary hover:underline" to={`/transaksi/${encodeURIComponent(log.transaksi_id)}`}>{log.transaksi_id}</Link>
+  if (log.pengolahan_gabah_id) return <Link className="text-xs font-semibold text-primary hover:underline" to={`/pengolahan-gabah/${log.pengolahan_gabah_id}`}>Pengolahan #{log.pengolahan_gabah_id}</Link>
+  if (log.mo_id) return <span className="text-xs font-semibold text-slate-600">MO #{log.mo_id}</span>
+  const target = d(log.detail, 'username') || d(log.detail, 'kode_gudang')
+  return <span className="text-xs text-muted">{target || '—'}</span>
+}
+
+function AuditRow({ log }: { log: AuditLog }) {
   const [open, setOpen] = useState(false)
   const cfg = configFor(log.aksi)
   const gaya = KATEGORI_STYLE[cfg.kategori]
   const diff = hitungDiff(log.detail)
-  const catatan = d(log.detail, 'catatan')
-  const siapa = log.username ?? `User #${log.user_id ?? '-'}`
+  const catatan = d(log.detail, 'catatan') || d(log.detail, 'alasan')
+  const adaDetail = diff.length > 0 || !!catatan
 
   return (
-    <li className="px-6 py-4">
-      <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
-        <span className={`mt-0.5 inline-flex shrink-0 items-center rounded-md px-2.5 py-1 text-[0.68rem] font-bold uppercase tracking-wide ring-1 ring-inset ${gaya.kelas}`}>
-          {gaya.tag}
-        </span>
-
-        <div className="min-w-0 flex-1">
-          <p className="text-sm font-semibold text-primary-dark">{cfg.kalimat(log)}</p>
-
-          <p className="mt-0.5 text-xs text-gray-500">
-            <span className="font-semibold text-gray-700">{siapa}</span>
-            <span className="text-gray-400"> · {roleLabel(log.role)}</span>
-            <span className="text-gray-400"> · {formatDateTime(log.created_at)}</span>
-            {log.transaksi_id && <span className="text-gray-400"> · {log.transaksi_id}</span>}
-          </p>
-
-          {catatan && (
-            <p className="mt-2 rounded-md border-l-2 border-rose-300 bg-rose-50/60 px-3 py-1.5 text-xs text-rose-700">
-              Catatan: {catatan}
-            </p>
-          )}
-
-          {diff.length > 0 && (
-            <div className="mt-2">
-              <button type="button" onClick={() => setOpen((v) => !v)} className="text-xs font-semibold text-primary hover:underline">
-                {open ? 'Sembunyikan perubahan' : `Lihat perubahan (${diff.length} field)`}
+    <Fragment>
+      <tr className={`align-top transition-colors hover:bg-surface ${open ? 'bg-surface' : ''}`}>
+        <td className="whitespace-nowrap px-5 py-3 text-xs tabular-nums text-slate-600">{formatDateTime(log.created_at)}</td>
+        <td className="px-5 py-3">
+          <div className="font-semibold text-primary-dark">{log.username ?? `User #${log.user_id ?? '-'}`}</div>
+          <div className="text-xs text-muted">{roleLabel(log.role)}</div>
+        </td>
+        <td className="px-5 py-3">
+          <span className={`mb-1 inline-flex items-center rounded-md px-2 py-0.5 text-[0.65rem] font-bold uppercase tracking-wide ring-1 ring-inset ${gaya.kelas}`}>{gaya.tag}</span>
+          <div className="text-sm text-slate-700">{cfg.kalimat(log)}</div>
+        </td>
+        <td className="px-5 py-3"><Objek log={log} /></td>
+        <td className="px-5 py-3">
+          {adaDetail
+            ? <button type="button" aria-expanded={open} className="text-xs font-semibold text-primary hover:underline" onClick={() => setOpen((v) => !v)}>
+                {open ? 'Tutup' : diff.length ? `${diff.length} perubahan` : 'Lihat catatan'}
               </button>
-              {open && (
-                <div className="mt-2 overflow-hidden rounded-lg border border-border">
-                  <table className="w-full text-xs">
-                    <thead className="bg-surface text-left text-gray-500">
-                      <tr>
-                        <th className="px-3 py-1.5 font-semibold">Field</th>
-                        <th className="px-3 py-1.5 font-semibold">Sebelum</th>
-                        <th className="px-3 py-1.5 font-semibold">Sesudah</th>
+            : <span className="text-xs text-muted">—</span>}
+        </td>
+      </tr>
+      {open && (
+        <tr className="bg-surface">
+          <td colSpan={5} className="px-5 pb-4 pt-0">
+            {catatan && <p className="mb-2 rounded-md border-l-2 border-rose-300 bg-rose-50/60 px-3 py-1.5 text-xs text-rose-700">Catatan: {catatan}</p>}
+            {diff.length > 0 && (
+              <div className="overflow-hidden rounded-lg border border-border bg-white">
+                <table className="w-full text-xs">
+                  <thead className="bg-surface text-left text-gray-500">
+                    <tr>
+                      <th className="px-3 py-1.5 font-semibold">Field</th>
+                      <th className="px-3 py-1.5 font-semibold">Sebelum</th>
+                      <th className="px-3 py-1.5 font-semibold">Sesudah</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {diff.map((row, i) => (
+                      <tr key={i} className="border-t border-border">
+                        <td className="px-3 py-1.5 font-medium text-primary-dark">{row.label}</td>
+                        <td className="px-3 py-1.5 text-gray-500 line-through decoration-rose-300">{row.sebelum}</td>
+                        <td className="px-3 py-1.5 font-semibold text-emerald-700">{row.sesudah}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      {diff.map((row, i) => (
-                        <tr key={i} className="border-t border-border">
-                          <td className="px-3 py-1.5 font-medium text-primary-dark">{row.label}</td>
-                          <td className="px-3 py-1.5 text-gray-500 line-through decoration-rose-300">{row.sebelum}</td>
-                          <td className="px-3 py-1.5 font-semibold text-emerald-700">{row.sesudah}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-    </li>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </td>
+        </tr>
+      )}
+    </Fragment>
   )
 }
