@@ -22,6 +22,7 @@ class User extends Authenticatable
         'kabupaten',
         'is_active',
         'akses_edit_dibuka_at',
+        'kuota_koreksi',
     ];
 
     protected $hidden = [
@@ -35,6 +36,7 @@ class User extends Authenticatable
             'password' => 'hashed',
             'is_active' => 'boolean',
             'akses_edit_dibuka_at' => 'datetime',
+            'kuota_koreksi' => 'integer',
         ];
     }
 

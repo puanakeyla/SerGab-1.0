@@ -34,7 +34,7 @@ class PengolahanStageService
     ];
 
     /** Relasi data milik role yang menginput. Operasi & Pengadaan hanya memeriksa. */
-    private const DATA = ['gudang' => 'hgl', 'ub_jastasma' => 'lhpk'];
+    public const DATA = ['gudang' => 'hgl', 'ub_jastasma' => 'lhpk'];
 
     /** Koleksi foto wajib per jenis data tahap. */
     private const FOTO = ['hgl' => 'foto_nota_timbang', 'lhpk' => 'foto_lhpk'];
@@ -247,6 +247,63 @@ class PengolahanStageService
     }
 
     /** Pengolahan yang boleh digabung ke MO: di tahap Operasi, belum ber-MO, belum selesai. */
+    /**
+     * Koreksi data terkunci (KF-12): petugas memperbaiki data tahap miliknya (Gudang → HGL,
+     * UB Jastasma → LHPK) pada pengolahan yang sudah selesai. Tiap koreksi memakai satu jatah
+     * `users.kuota_koreksi` dari Admin; 0 = terkunci sampai Admin mengisi ulang. Data tetap
+     * terkunci (locked_at tidak diubah); nilai lama/baru & alasan tercatat di audit log.
+     *
+     * @return array{0: PengolahanGabah, 1: int} pengolahan terbaru dan sisa jatah
+     */
+    public function koreksi(PengolahanGabah $pengolahan, User $actor, array $data, string $alasan): array
+    {
+        $sisa = 0;
+        $hasil = $this->dalamKunci($pengolahan, function (PengolahanGabah $terkunci) use ($actor, $data, $alasan, &$sisa) {
+            $role = $actor->role->nama_role;
+            abort_unless(isset(self::DATA[$role]), 403);
+            if ($terkunci->status !== 'selesai') {
+                $this->statusTidakSesuai('Koreksi hanya untuk pengolahan yang sudah selesai dan terkunci.');
+            }
+            $target = $this->dataTahap($terkunci, $role);
+            if (! $target?->locked_at) {
+                $this->statusTidakSesuai('Data tahap Anda belum terkunci.');
+            }
+
+            // Baris user ikut dikunci supaya dua koreksi bersamaan tidak memakai jatah yang sama.
+            $petugas = User::query()->lockForUpdate()->findOrFail($actor->id);
+            if ($petugas->kuota_koreksi <= 0) {
+                throw ValidationException::withMessages(['kuota_koreksi' => ['Jatah koreksi habis. Minta Admin menambah jatah Anda.']]);
+            }
+
+            $sebelum = array_intersect_key($target->getAttributes(), $data);
+            $target->fill($data);
+            $berubah = array_keys($target->getDirty());
+            if ($berubah === []) {
+                throw ValidationException::withMessages(['alasan' => ['Belum ada isian yang diubah.']]);
+            }
+            try {
+                $target->save();
+            } catch (UniqueConstraintViolationException) {
+                throw ValidationException::withMessages(['no_lhpk' => ['Nomor LHPK sudah digunakan.']]);
+            }
+            $petugas->decrement('kuota_koreksi');
+            $sisa = $petugas->kuota_koreksi;
+
+            $this->catat($actor, 'koreksi_pengolahan_gabah', $terkunci, [
+                'tahap' => $role,
+                'jenis_data' => self::DATA[$role],
+                'alasan' => $alasan,
+                'before' => array_intersect_key($sebelum, array_flip($berubah)),
+                'after' => $target->only($berubah),
+                'sisa_kuota_koreksi' => $sisa,
+            ]);
+
+            return $terkunci->fresh()->load(self::RELASI);
+        });
+
+        return [$hasil, $sisa];
+    }
+
     public function kandidatMo(Builder $query, int $makloonId): Builder
     {
         return $query->where('makloon_user_id', $makloonId)

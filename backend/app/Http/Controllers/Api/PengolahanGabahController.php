@@ -119,8 +119,38 @@ class PengolahanGabahController extends Controller
 
     public function lhpk(Request $request, PengolahanGabah $pengolahanGabah)
     {
-        $validated = $request->validate($this->aturan($request, [
-            'no_lhpk' => ['required', 'string', 'max:50', Rule::unique('data_lhpk', 'no_lhpk')->ignore($pengolahanGabah->lhpk?->id)],
+        $validated = $request->validate(
+            $this->aturan($request, [...$this->aturanLhpk($pengolahanGabah), ...self::ATURAN_MAKLOON]),
+            ['no_lhpk.unique' => 'Nomor LHPK sudah digunakan.'],
+        );
+
+        return new PengolahanGabahResource($this->simpanAtauKirim($request, $pengolahanGabah, 'lhpk', $validated));
+    }
+
+    /**
+     * Koreksi data terkunci (KF-12, kontrak API #9). Field sama dengan form HGL/LHPK milik role
+     * pelaku (wajib lengkap) + alasan. Makloon tidak ikut dikoreksi. 422 `kuota_koreksi` bila
+     * jatah habis. Respons membawa sisa jatah di `kuota_koreksi`.
+     */
+    public function koreksi(Request $request, PengolahanGabah $pengolahanGabah)
+    {
+        $aturan = $request->user()->role->nama_role === 'gudang' ? self::ATURAN_HGL : $this->aturanLhpk($pengolahanGabah);
+        $validated = $request->validate(
+            [...$aturan, 'alasan' => ['required', 'string', 'min:5', 'max:500']],
+            ['no_lhpk.unique' => 'Nomor LHPK sudah digunakan.'],
+        );
+        $alasan = $validated['alasan'];
+        unset($validated['alasan']);
+
+        [$pengolahan, $sisa] = $this->stages->koreksi($pengolahanGabah, $request->user(), $validated, $alasan);
+
+        return (new PengolahanGabahResource($pengolahan))->additional(['kuota_koreksi' => $sisa]);
+    }
+
+    private function aturanLhpk(PengolahanGabah $pengolahan): array
+    {
+        return [
+            'no_lhpk' => ['required', 'string', 'max:50', Rule::unique('data_lhpk', 'no_lhpk')->ignore($pengolahan->lhpk?->id)],
             'tanggal_lhpk' => ['required', 'date', 'before_or_equal:today'],
             'kuantum_olah_kg' => ['required', 'numeric', 'gt:0', 'max:999999999999.99'],
             'ka1' => ['nullable', 'numeric', 'between:0,100'],
@@ -130,10 +160,7 @@ class PengolahanGabahController extends Controller
             'menir_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'katul_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
             'reject_kg' => ['nullable', 'numeric', 'min:0', 'max:999999999999.99'],
-            ...self::ATURAN_MAKLOON,
-        ]), ['no_lhpk.unique' => 'Nomor LHPK sudah digunakan.']);
-
-        return new PengolahanGabahResource($this->simpanAtauKirim($request, $pengolahanGabah, 'lhpk', $validated));
+        ];
     }
 
     /**

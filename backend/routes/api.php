@@ -56,6 +56,10 @@ Route::middleware(['auth:sanctum', 'user.aktif', 'idempotency'])->group(function
         ->middleware('role:gudang');
     Route::patch('/pengolahan-gabah/{pengolahanGabah}/lhpk', [PengolahanGabahController::class, 'lhpk'])
         ->middleware('role:ub_jastasma');
+    // Koreksi data terkunci (KF-12): memakai jatah users.kuota_koreksi yang diatur Admin
+    // lewat PATCH /admin/users/{user}/akses-edit { kuota_koreksi }.
+    Route::patch('/pengolahan-gabah/{pengolahanGabah}/koreksi', [PengolahanGabahController::class, 'koreksi'])
+        ->middleware('role:gudang|ub_jastasma');
     Route::post('/pengolahan-gabah/{pengolahanGabah}/foto', [PengolahanGabahController::class, 'foto'])
         ->middleware(['role:gudang|ub_jastasma', 'throttle:40,1']);
     Route::post('/pengolahan-gabah/{pengolahanGabah}/terima', [PengolahanGabahController::class, 'terima'])

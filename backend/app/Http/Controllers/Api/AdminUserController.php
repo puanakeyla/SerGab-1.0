@@ -7,6 +7,7 @@ use App\Http\Resources\AdminUserResource;
 use App\Models\Role;
 use App\Models\User;
 use App\Services\AuditLogService;
+use App\Services\PengolahanGabah\PengolahanStageService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -195,10 +196,31 @@ class AdminUserController extends Controller
     public function aksesEdit(Request $request, User $user)
     {
         $validated = $request->validate([
-            'buka' => ['required', 'boolean'],
+            'buka' => ['required_without:kuota_koreksi', 'boolean'],
+            // Jatah koreksi data Pengolahan Gabah terkunci (KF-12). Admin membuka kembali
+            // dengan mengisi ulang angkanya; 0 = terkunci.
+            'kuota_koreksi' => ['sometimes', 'integer', 'between:0,99'],
         ]);
 
         abort_if($user->role->nama_role === 'admin', 422, 'Admin sudah punya akses penuh.');
+
+        if (array_key_exists('kuota_koreksi', $validated)) {
+            abort_unless(isset(PengolahanStageService::DATA[$user->role->nama_role]), 422, 'Jatah koreksi hanya untuk petugas Gudang dan UB Jastasma.');
+
+            $sebelum = $user->kuota_koreksi;
+            $user->update(['kuota_koreksi' => $validated['kuota_koreksi']]);
+            $this->auditLog->log($request->user(), 'admin_kuota_koreksi', null, [
+                'target_user_id' => $user->id,
+                'username' => $user->username,
+                'role' => $user->role->nama_role,
+                'before' => $sebelum,
+                'after' => $user->kuota_koreksi,
+            ]);
+        }
+
+        if (! array_key_exists('buka', $validated)) {
+            return response()->json(['data' => new AdminUserResource($user->fresh('role'))]);
+        }
 
         $user->update(['akses_edit_dibuka_at' => $validated['buka'] ? now() : null]);
 
