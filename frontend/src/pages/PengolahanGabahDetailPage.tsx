@@ -156,9 +156,8 @@ export default function PengolahanGabahDetailPage() {
             const punyaData = (t.tahap === 'gudang' && p.hgl) || (t.tahap === 'ub_jastasma' && p.lhpk) || (t.tahap === 'pengadaan' && p.no_out) || t.tahap === 'operasi'
             const bisaPeriksa = aktif && (aksi.includes('terima') || aksi.includes('tolak'))
             const isiDiSini = aktif && isiJenis !== null
-            // Operasi meneruskan lewat MO (kontrak API 3.3). `masuk_mo` dari server menggantikan
-            // tombol Terima; selama backend MO belum mengirimnya, Terima tetap ada sebagai jalur lama.
-            const isiMo = aktif && t.tahap === 'operasi' && (aksi.includes('masuk_mo') || aksi.includes('terima'))
+            // Operasi meneruskan ke Pengadaan hanya lewat MO (kontrak API 3.3).
+            const isiMo = aktif && t.tahap === 'operasi' && aksi.includes('masuk_mo')
             return (
               <li key={t.tahap} className="relative pl-14">
                 <span className={`absolute left-0 top-5 grid h-8 w-8 place-items-center rounded-full border text-xs font-bold ${sudah ? 'border-success bg-success text-white' : aktif ? 'border-accent bg-white text-accent ring-4 ring-accent/15' : 'border-border bg-white text-slate-400'}`}>
@@ -183,7 +182,7 @@ export default function PengolahanGabahDetailPage() {
 
                   {bisaPeriksa && tahapDiperiksa && (
                     <div className="border-t border-border bg-primary-tint/40 px-5 py-4">
-                      <p className="mb-3 text-sm text-slate-600">Giliran Anda memeriksa data <strong>{TAHAP_LABEL[tahapDiperiksa]}</strong>. Terima untuk mengunci datanya{t.tahap === 'operasi' ? ' dan meneruskan ke Pengadaan' : t.tahap === 'pengadaan' ? ' dan menerbitkan Nomor OUT' : ''}, atau tolak untuk mengembalikannya.</p>
+                      <p className="mb-3 text-sm text-slate-600">Giliran Anda memeriksa data <strong>{TAHAP_LABEL[tahapDiperiksa]}</strong>. {aksi.includes('terima') ? `Terima untuk mengunci datanya${t.tahap === 'pengadaan' ? ' dan menerbitkan Nomor OUT' : ''}, atau tolak` : 'Gabungkan ke MO di bawah, atau tolak'} untuk mengembalikannya.</p>
                       <div className="flex flex-wrap justify-end gap-3">
                         {aksi.includes('tolak') && <button type="button" className="btn btn-outline-danger" onClick={() => setDialog('tolak')}>Tolak</button>}
                         {aksi.includes('terima') && !aksi.includes('masuk_mo') && <button type="button" className="btn btn-primary" onClick={() => setDialog('terima')}>{t.tahap === 'pengadaan' ? 'Terima & terbitkan OUT' : 'Terima & kunci'}</button>}
@@ -191,7 +190,8 @@ export default function PengolahanGabahDetailPage() {
                     </div>
                   )}
 
-                  {t.tahap === 'pengadaan' && p.mo_id && t.status !== 'belum' && <div className="border-t border-border px-5 py-4"><MoPengadaanPanel moId={p.mo_id} onChanged={segarkan} /></div>}
+                  {/* MO yang dikembalikan Pengadaan dikelola Operasi (kirim ulang/batalkan) dari panel yang sama. */}
+                  {p.mo_id && ((t.tahap === 'pengadaan' && t.status !== 'belum') || (t.tahap === 'operasi' && aktif)) && <div className="border-t border-border px-5 py-4"><MoPengadaanPanel moId={p.mo_id} onChanged={segarkan} /></div>}
 
                   {/* Koreksi hanya untuk pengolahan selesai, di tahap milik petugas yang login (kontrak API #9). */}
                   {user && p.status === 'selesai' && t.tahap === role && DATA_MILIK[role] && <KoreksiPanel p={p} jenis={DATA_MILIK[role]} />}

@@ -79,9 +79,16 @@ Route::middleware(['auth:sanctum', 'user.aktif', 'idempotency'])->group(function
         Route::get('/mo/kandidat', [MoController::class, 'kandidat']);
         Route::post('/mo', [MoController::class, 'store']);
         Route::post('/mo/{mo}/kirim', [MoController::class, 'kirim']);
+        Route::post('/mo/{mo}/batal', [MoController::class, 'batalkan']);
     });
-    Route::get('/mo/{mo}', [MoController::class, 'show'])->middleware('role:operasi|pengadaan|admin');
-    Route::post('/mo/{mo}/terima', [MoController::class, 'terima'])->middleware('role:pengadaan');
+    Route::middleware('role:operasi|pengadaan|admin')->group(function () {
+        Route::get('/mo', [MoController::class, 'index']);
+        Route::get('/mo/{mo}', [MoController::class, 'show']);
+    });
+    Route::middleware('role:pengadaan')->group(function () {
+        Route::post('/mo/{mo}/terima', [MoController::class, 'terima']);
+        Route::post('/mo/{mo}/tolak', [MoController::class, 'tolak']);
+    });
 
     // Angka ringkasan dashboard dihitung di database, bukan dari baris yang ter-fetch browser.
     Route::get('/dashboard/ringkasan', [DashboardController::class, 'ringkasan']);

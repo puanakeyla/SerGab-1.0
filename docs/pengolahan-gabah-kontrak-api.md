@@ -238,14 +238,13 @@ audit log.
 | # | Method & path | Role | Fungsi |
 |---|---|---|---|
 | 10 | `GET /mo/kandidat?makloon_user_id=` | operasi | Pengolahan di tahap `operasi`, `menunggu_review`, belum ber-MO |
-| 11 | `GET /mo` | operasi, pengadaan, admin | Daftar MO (filter `status`, `current_stage`, `makloon_user_id`) |
+| 11 | `GET /mo` | operasi, pengadaan, admin | Daftar MO, 20 per halaman (filter `status`, cari `q` di No. MO/No. OUT/nama makloon) |
 | 12 | `GET /mo/{id}` | operasi, pengadaan, admin | Detail MO + anggota + riwayat penolakan |
 | 13 | `POST /mo` | operasi | Buat MO (status `draft`) |
-| 14 | `PATCH /mo/{id}` | operasi | Ubah No TM ADA / No TM Gudang (`draft`/`ditolak`) |
-| 15 | `POST /mo/{id}/anggota` | operasi | Tambah anggota `{pengolahan_gabah_ids: []}` |
-| 16 | `DELETE /mo/{id}/anggota/{pengolahanId}` | operasi | Lepaskan anggota |
+| 14 | ~~`PATCH /mo/{id}`~~ | operasi | Tidak dibuat: No TM diubah lewat body #17 saat kirim ulang |
+| 15–16 | ~~kelola anggota~~ | operasi | Tidak dibuat: batalkan MO (#18) lalu gabung ulang |
 | 17 | `POST /mo/{id}/kirim` | operasi | Kirim ke Pengadaan |
-| 18 | `POST /mo/{id}/batal` | operasi | Batalkan MO `draft`; anggota dilepas |
+| 18 | `POST /mo/{id}/batal` | operasi | Batalkan MO `draft`/`ditolak`; anggota dilepas jadi kandidat lagi |
 | 19 | `POST /mo/{id}/terima` | pengadaan | Terima MO + tanggal OUT |
 | 20 | `POST /mo/{id}/tolak` | pengadaan | Tolak MO, kembali ke Operasi |
 
@@ -267,7 +266,7 @@ dengan MO** (beda ⇒ 422 `errors.pengolahan_gabah_ids`). Anggota boleh campuran
 Dua request bersamaan yang memasukkan pengolahan yang sama: hanya satu yang berhasil. Respons
 201 `{data: Mo}`.
 
-**17. `POST /mo/{id}/kirim`** — tanpa body. Syarat: status `draft`/`ditolak`, minimal satu
+**17. `POST /mo/{id}/kirim`** — body opsional `{ "no_tm_ada": "...", "no_tm_gudang": "..." }` untuk membetulkan Nomor TM saat kirim ulang. Syarat: status `draft`/`ditolak`, minimal satu
 anggota, `no_tm_ada` dan `no_tm_gudang` terisi. Hasil: `status = menunggu_review`,
 `current_stage = pengadaan`, anggota ikut ke `pengadaan`.
 
@@ -275,8 +274,15 @@ anggota, `no_tm_ada` dan `no_tm_gudang` terisi. Hasil: `status = menunggu_review
 `menunggu_review`. Sistem menerbitkan `no_out` (unik). Hasil: MO `selesai`, semua anggota
 `status = selesai` dan terkunci. Respons 200 `{data: Mo}`.
 
-**20. `POST /mo/{id}/tolak`** — `{ "alasan": "..." }`. Hasil: MO `ditolak`,
-`current_stage = operasi`, anggota kembali ke `operasi`.
+**20. `POST /mo/{id}/tolak`** — `{ "alasan": "..." }` (5–500 karakter). Syarat: status
+`menunggu_review` di `pengadaan`. Hasil: MO `ditolak`, `current_stage = operasi`, anggota kembali ke
+`operasi` berstatus `ditolak` dan tetap di MO. Alasan tercatat di `riwayat_penolakan` per anggota
+(tampil di detail pengolahan) dan di `Mo.penolakan_terakhir` `{catatan, ditolak_pada}`. Operasi
+lalu kirim ulang (#17) atau membatalkan (#18).
+
+**18. `POST /mo/{id}/batal`** — tanpa body. Anggota dilepas (`mo_id = null`) dan bisa digabung ke
+MO baru atau ditolak per pengolahan ke tahap sebelumnya. MO berstatus `dibatalkan`; nomornya tetap
+terpakai, daftar anggota lama tercatat di audit log.
 
 ### 3.4 Master Gudang & Jaminan Makloon (KF-09, KF-15)
 
@@ -341,4 +347,5 @@ rute yang memerlukan login. Header bersifat opsional: request tanpa header dipro
 |---|---|---|
 | 0.1 | 2026-11-26 | Draf awal |
 | 0.3 | 2026-11-26 | Idempotency-Key diimplementasikan; request kembar yang masih diproses dijawab 429 (bukan 409) karena mobile menganggap 4xx lain gagal permanen; hanya respons 2xx yang disimpan |
+| 0.4 | 2026-12-09 | Implementasi #11, #18, #20; #14–#16 diganti kirim ulang ber-body TM dan batal + gabung ulang |
 | 0.2 | 2026-11-26 | Disesuaikan dengan laporan: setiap alur melewati Gudang dan UB Jastasma; transisi di luar alur 422; MO punya status `draft` dan kelola anggota; No OUT diterbitkan sistem; kuota koreksi per petugas; Jaminan Makloon memeriksa kiriman Makloon |

@@ -84,10 +84,10 @@ class PengolahanGabahWorkflowTest extends TestCase
             ->assertJsonPath('data.status', 'menunggu_review')
             ->assertJsonPath('data.rendemen', 62.4);
 
+        // Operasi tidak menerima per pengolahan: meneruskan ke Pengadaan wajib lewat MO.
         $this->actingAs($this->operasi)->postJson("/api/pengolahan-gabah/{$id}/terima")
-            ->assertOk()
-            ->assertJsonPath('data.current_stage', 'pengadaan')
-            ->assertJsonPath('data.status', 'menunggu_review');
+            ->assertStatus(422)->assertJsonValidationErrors('status');
+        $this->jadikanJalurLama($id);
 
         $this->actingAs($this->pengadaan)->postJson("/api/pengolahan-gabah/{$id}/terima")
             ->assertStatus(422)->assertJsonValidationErrors('tanggal_out');
@@ -334,7 +334,7 @@ class PengolahanGabahWorkflowTest extends TestCase
             ->assertJsonPath('data.tahapan.2.status', 'ditolak');
 
         $this->actingAs($this->operasi)->getJson("/api/pengolahan-gabah/{$id}")
-            ->assertJsonPath('data.aksi_tersedia', ['masuk_mo', 'terima', 'tolak']);
+            ->assertJsonPath('data.aksi_tersedia', ['masuk_mo', 'tolak']);
 
         $this->actingAs($this->operasi)->postJson("/api/pengolahan-gabah/{$id}/tolak", ['alasan' => 'Perbaiki LHPK'])
             ->assertOk()
@@ -370,10 +370,20 @@ class PengolahanGabahWorkflowTest extends TestCase
         $this->actingAs($this->ubj)->patchJson("/api/pengolahan-gabah/{$id}/lhpk", [
             'no_lhpk' => 'LHPK-PGD', 'tanggal_lhpk' => '2026-11-26', 'kuantum_olah_kg' => 12500,
         ])->assertOk();
-        $this->actingAs($this->operasi)->postJson("/api/pengolahan-gabah/{$id}/terima")
-            ->assertOk()->assertJsonPath('data.current_stage', 'pengadaan');
+        $this->jadikanJalurLama($id);
 
         return $id;
+    }
+
+    /**
+     * Pengolahan jalur lama: diteruskan Operasi ke Pengadaan tanpa MO sebelum review MO ada.
+     * Tidak bisa lagi dibuat lewat API, tapi data seperti ini masih harus bisa diselesaikan Pengadaan.
+     */
+    private function jadikanJalurLama(int $id): void
+    {
+        $p = PengolahanGabah::find($id);
+        $p->lhpk->update(['locked_at' => now(), 'locked_by' => $this->operasi->id]);
+        $p->update(['current_stage' => 'pengadaan', 'status' => 'menunggu_review']);
     }
 
     public function test_buat_seperti_tjp_draft_lalu_isi_tahap_pertama_di_detail(): void

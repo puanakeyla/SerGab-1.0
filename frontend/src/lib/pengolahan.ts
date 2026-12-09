@@ -4,6 +4,32 @@ import type { PengolahanGabah } from '../hooks/usePengolahanGabah'
 
 export type FormFields = Record<string, string>
 
+/** Objek MO dari GET /api/mo dan /api/mo/{id} (MoResource). */
+export type Mo = {
+  id: number
+  no_mo: string
+  makloon: { id: number; nama_maklon: string } | null
+  no_tm_ada: string | null
+  no_tm_gudang: string | null
+  current_stage: string
+  status: string
+  total_kuantum_olah_kg: number
+  total_hgl_kg: number
+  no_out: string | null
+  tanggal_out: string | null
+  penolakan_terakhir: { catatan: string; ditolak_pada: string } | null
+  created_at: string
+  anggota: { id: number; no_pengolahan: string; no_lhpk: string | null; gudang: string | null; kuantum_olah_kg: string | null; hgl_kg: string | null }[]
+}
+
+export function labelMo(mo: Mo) {
+  if (mo.status === 'selesai') return 'Selesai · OUT terbit'
+  if (mo.status === 'dibatalkan') return 'Dibatalkan'
+  if (mo.status === 'ditolak') return 'Dikembalikan ke Operasi'
+  if (mo.current_stage === 'pengadaan') return 'Diproses di Pengadaan'
+  return 'Draft di Operasi'
+}
+
 export const TAHAP_LABEL: Record<string, string> = {
   gudang: 'Gudang',
   ub_jastasma: 'UB Jastasma',

@@ -45,7 +45,7 @@ export default function PengadaanPage() {
   const { data: poResult, isLoading: loadingPo, isError: poError, error: poLoadError } = usePoList(1, 100)
 
   const kandidatPo = transaksiResult?.items ?? []
-  const poList = poResult?.items ?? []
+  const poList = useMemo(() => poResult?.items ?? [], [poResult])
 
   // Setelah simpan IN/SPP, langsung kembali ke Dashboard Pengadaan.
   const kembaliKeDashboard = () => {

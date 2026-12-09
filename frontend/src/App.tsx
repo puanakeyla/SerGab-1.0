@@ -23,6 +23,7 @@ import PengolahanGabahPage from './pages/PengolahanGabahPage'
 import PengolahanGabahDetailPage from './pages/PengolahanGabahDetailPage'
 import AdminGudangPage from './pages/AdminGudangPage'
 import NotifikasiPage from './pages/NotifikasiPage'
+import MoPage, { MoDetailPage } from './pages/MoPage'
 
 /**
  * Penanganan galat global. Setiap query/mutation yang gagal memunculkan toast berisi pesan yang bisa
@@ -62,6 +63,7 @@ const HALAMAN_BERPERAN: Record<string, React.ReactNode> = {
   '/admin/audit-logs': <AdminAuditLogPage />,
   '/admin/gudang': <AdminGudangPage />,
   '/pengolahan-gabah': <PengolahanGabahPage />,
+  '/mo': <MoPage />,
   '/monitoring': <MonitoringPage />,
   '/rekap': <RekapTransaksiPage />,
   '/rekap-pengolahan': <RekapPengolahanPage />,
@@ -105,6 +107,7 @@ export function AppRoutes() {
         <Route path="/transaksi/:id" element={<TransaksiDetailPage />} />
         <Route path="/pengolahan-gabah/:id" element={<PengolahanGabahDetailPage />} />
         <Route path="/notifikasi" element={<NotifikasiPage />} />
+        <Route path="/mo/:id" element={<RoleRoute path="/mo" element={<MoDetailPage />} />} />
         <Route path="/transaksi/:id/ub-jastasma" element={<RedirectToTransaksiDetail />} />
         <Route path="/transaksi/:id/makloon" element={<RedirectToTransaksiDetail />} />
         {Object.entries(HALAMAN_BERPERAN).map(([path, element]) => (

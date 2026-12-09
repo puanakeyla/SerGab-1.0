@@ -24,6 +24,8 @@ class AksesPeran
         '/admin/audit-logs' => ['label' => 'Audit Log', 'roles' => ['admin']],
         '/admin/gudang' => ['label' => 'Data Gudang', 'roles' => ['admin']],
         '/pengolahan-gabah' => ['label' => 'Pengolahan Gabah', 'roles' => ['gudang', 'ub_jastasma', 'operasi', 'pengadaan', 'admin']],
+        // Selaras dengan middleware role: GET /mo & /mo/{mo}.
+        '/mo' => ['label' => 'Daftar MO', 'roles' => ['operasi', 'pengadaan', 'admin']],
         // Endpoint: GET/POST /api/operasi/jaminan-makloon, GET /api/jaminan-saya (JaminanMakloonController).
         '/operasi/jaminan-makloon' => ['label' => 'Jaminan Makloon', 'roles' => ['operasi']],
     ];
@@ -86,8 +88,8 @@ class AksesPeran
         'po.bayar' => ['keuangan', 'admin'],                                  // review & pembayaran PO
         'pengolahan.buat' => ['gudang', 'ub_jastasma'],                       // POST /pengolahan-gabah
         'pengolahan.koreksi' => ['gudang', 'ub_jastasma'],                    // PATCH /pengolahan-gabah/{id}/koreksi
-        'mo.kelola' => ['operasi'],                                           // POST /mo, /mo/{id}/kirim
-        'mo.terima' => ['pengadaan'],                                         // POST /mo/{id}/terima
+        'mo.kelola' => ['operasi'],                                           // POST /mo, /mo/{id}/kirim, /mo/{id}/batalkan
+        'mo.terima' => ['pengadaan'],                                         // POST /mo/{id}/terima, /mo/{id}/tolak
         'jaminan.kelola' => ['operasi'],                                      // POST /operasi/jaminan-makloon
         'user.kelola' => ['admin'],                                           // /admin/users
         'gudang.kelola' => ['admin'],                                         // /admin/gudang

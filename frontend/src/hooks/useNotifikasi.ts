@@ -13,9 +13,10 @@ export type NotifikasiItem = {
   actor: { id: number; username: string; role: string | null; nama_maklon: string | null } | null
 }
 
-/** Halaman tujuan notifikasi; MO dibuka lewat halaman pengolahan anggotanya, jadi tanpa tautan. */
+/** Halaman tujuan notifikasi: transaksi, pengolahan, atau detail MO. */
 export function tautanNotifikasi(item: NotifikasiItem) {
   if (item.transaksi_id) return `/transaksi/${encodeURIComponent(item.transaksi_id)}`
+  if (item.data?.mo_id) return `/mo/${item.data.mo_id}`
   const id = item.data?.pengolahan_gabah_id
   return id ? `/pengolahan-gabah/${id}` : null
 }

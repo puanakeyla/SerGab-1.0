@@ -181,7 +181,7 @@ export default function DashboardPage() {
   const { data: ringkasan } = useRingkasanDashboard(skemaFilter)
   const { data: antreanPage, isLoading } = useAntreanTransaksi(page, skemaFilter, role === 'pengadaan' ? 'semua' : kerjaanFilter, 25, search, role === 'pengadaan' ? pengadaanFilter : 'semua')
 
-  const transaksi = antreanPage?.items ?? []
+  const transaksi = useMemo(() => antreanPage?.items ?? [], [antreanPage])
   const meta = antreanPage?.meta
   const hitungKerjaan: Record<KerjaanId, number> = ringkasan?.antrean ?? { periksa: 0, isi: 0, draft: 0, ditolak: 0 }
   const totalAntrean = ringkasan?.antrean.total ?? 0

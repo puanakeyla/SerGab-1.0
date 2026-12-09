@@ -37,4 +37,10 @@ class Mo extends Model
     {
         return $this->hasMany(PengolahanGabah::class, 'mo_id');
     }
+
+    /** Penolakan Pengadaan atas MO ini; satu baris per anggota, catatannya sama. */
+    public function riwayatPenolakan(): HasMany
+    {
+        return $this->hasMany(RiwayatPenolakan::class, 'mo_id')->orderBy('ditolak_pada');
+    }
 }

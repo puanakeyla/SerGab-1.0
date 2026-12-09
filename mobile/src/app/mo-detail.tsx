@@ -20,11 +20,13 @@ type Mo = {
   total_hgl_kg: number;
   no_out: string | null;
   tanggal_out: string | null;
+  penolakan_terakhir: { catatan: string; ditolak_pada: string } | null;
   anggota: { id: number; no_pengolahan: string; no_lhpk: string | null; gudang: string | null; kuantum_olah_kg: string | null; hgl_kg: string | null }[];
 };
 
 const angka = (v: number) => v.toLocaleString('id-ID', { maximumFractionDigits: 2 });
 const labelMo = (mo: Mo) => mo.status === 'selesai' ? 'Selesai · OUT terbit'
+  : mo.status === 'dibatalkan' ? 'Dibatalkan'
   : mo.status === 'ditolak' ? 'Dikembalikan ke Operasi'
   : mo.current_stage === 'pengadaan' ? 'Diproses di Pengadaan' : 'Draft di Operasi';
 
@@ -35,6 +37,8 @@ export default function MoDetail() {
   const { data, error, loading, muatUlang } = useApi<{ data: Mo }>(`/mo/${id}`);
   const m = data?.data;
   const [form, setForm] = useState({ no_out: '', tanggal_out: hariIni() });
+  const [alasan, setAlasan] = useState('');
+  const [tm, setTm] = useState<{ no_tm_ada: string; no_tm_gudang: string } | null>(null);
   const [proses, setProses] = useState(false);
   const kunci = useRef(randomUUID());
 
@@ -42,23 +46,29 @@ export default function MoDetail() {
     return <View style={s.layar}>{error ? <Text style={s.error}>{error}</Text> : <ActivityIndicator color={warna.primary} />}</View>;
   }
 
-  const bisaTerbitkan = user.role.nama_role === 'pengadaan' && m.current_stage === 'pengadaan' && m.status === 'menunggu_review';
+  const role = user.role.nama_role;
+  const bisaTerbitkan = role === 'pengadaan' && m.current_stage === 'pengadaan' && m.status === 'menunggu_review';
+  const bisaKelola = role === 'operasi' && (m.status === 'draft' || m.status === 'ditolak');
+  const nilaiTm = tm ?? { no_tm_ada: m.no_tm_ada ?? '', no_tm_gudang: m.no_tm_gudang ?? '' };
   const lengkap = !!form.no_out.trim() && /^\d{4}-\d{2}-\d{2}$/.test(form.tanggal_out);
 
-  async function terbitkan() {
+  async function jalankan(aksi: 'terima' | 'tolak' | 'kirim' | 'batal', body: object, judulGagal: string, berhasil: [string, string]) {
     setProses(true);
     try {
-      await api(`/mo/${m!.id}/terima`, { method: 'POST', body: { no_out: form.no_out.trim(), tanggal_out: form.tanggal_out }, idempotencyKey: kunci.current });
+      await api(`/mo/${m!.id}/${aksi}`, { method: 'POST', body, idempotencyKey: kunci.current });
       kunci.current = randomUUID();
-      Alert.alert('OUT terbit', `Nomor OUT ${form.no_out.trim()} diterbitkan untuk MO ${m!.no_mo}.`);
+      setAlasan('');
+      setTm(null);
+      Alert.alert(...berhasil);
       muatUlang();
     } catch (e) {
-      // Kunci idempotensi tidak diganti: tekan lagi saat sinyal pulih tidak menerbitkan ganda.
-      Alert.alert('Gagal menerbitkan OUT', pesanKegagalan(e));
+      // Kunci idempotensi tidak diganti: tekan lagi saat sinyal pulih tidak memproses ganda.
+      Alert.alert(judulGagal, pesanKegagalan(e));
     } finally {
       setProses(false);
     }
   }
+  const terbitkan = () => jalankan('terima', { no_out: form.no_out.trim(), tanggal_out: form.tanggal_out }, 'Gagal menerbitkan OUT', ['OUT terbit', `Nomor OUT ${form.no_out.trim()} diterbitkan untuk MO ${m.no_mo}.`]);
 
   return (
     <ScrollView contentContainerStyle={s.layar} keyboardShouldPersistTaps="handled" refreshControl={<RefreshControl refreshing={loading} onRefresh={muatUlang} />}>
@@ -71,6 +81,8 @@ export default function MoDetail() {
         <Text style={s.redup}>MO <Text style={s.nilai}>{m.no_mo}</Text> · Makloon {m.makloon?.nama_maklon ?? '—'}</Text>
         <Text style={s.redup}>TM ADA {m.no_tm_ada ?? '—'} · TM Gudang {m.no_tm_gudang ?? '—'}</Text>
         <Text style={[s.badge, { alignSelf: 'flex-start' }, m.status === 'ditolak' && s.badgeBahaya]}>{labelMo(m)}</Text>
+        {m.status === 'ditolak' && m.penolakan_terakhir && <Text style={s.error}>Dikembalikan Pengadaan: {m.penolakan_terakhir.catatan}</Text>}
+        {m.status === 'dibatalkan' && <Text style={s.redup}>MO ini dibatalkan Operasi. Pengolahannya sudah dilepas dan bisa digabung ke MO lain.</Text>}
       </View>
 
       <Text style={[s.label, { fontWeight: '700' }]}>BARIS YANG DIGABUNGKAN ({m.anggota.length}) — KETUK UNTUK LIHAT DETAIL</Text>
@@ -108,6 +120,43 @@ export default function MoDetail() {
             onPress={() => Alert.alert('Terbitkan Nomor OUT?', `MO ${m.no_mo} (${m.anggota.length} LHPK) disetujui dengan Nomor OUT ${form.no_out.trim()} tanggal ${form.tanggal_out}. Seluruh data pengolahan di MO ini dikunci.`, [
               { text: 'Batal', style: 'cancel' },
               { text: 'Terbitkan', onPress: () => void terbitkan() },
+            ])}
+          />
+          <TextInput style={s.input} value={alasan} onChangeText={setAlasan} placeholder="Alasan penolakan (min. 5 karakter)" multiline maxLength={500} accessibilityLabel="Alasan penolakan MO" />
+          <Tombol
+            garis
+            bahaya
+            label="Tolak MO"
+            mati={proses || alasan.trim().length < 5}
+            onPress={() => Alert.alert('Kembalikan MO ke Operasi?', `MO ${m.no_mo} dan ${m.anggota.length} pengolahannya kembali ke Operasi untuk diperbaiki.`, [
+              { text: 'Batal', style: 'cancel' },
+              { text: 'Tolak', style: 'destructive', onPress: () => void jalankan('tolak', { alasan: alasan.trim() }, 'Gagal menolak MO', ['MO dikembalikan', `MO ${m.no_mo} dikembalikan ke Operasi.`]) },
+            ])}
+          />
+        </View>
+      )}
+
+      {bisaKelola && (
+        <View style={s.kartu}>
+          {([['no_tm_ada', 'Nomor TM ADA'], ['no_tm_gudang', 'Nomor TM Gudang']] as const).map(([key, label]) => (
+            <View key={key} style={{ gap: 4 }}>
+              <Text style={s.label}>{label}</Text>
+              <TextInput style={s.input} value={nilaiTm[key]} onChangeText={(v) => setTm({ ...nilaiTm, [key]: v })} autoCapitalize="characters" maxLength={50} accessibilityLabel={label} />
+            </View>
+          ))}
+          <Tombol
+            label={proses ? 'Mengirim...' : 'Kirim ulang ke Pengadaan'}
+            mati={proses || !nilaiTm.no_tm_ada.trim() || !nilaiTm.no_tm_gudang.trim()}
+            onPress={() => void jalankan('kirim', { no_tm_ada: nilaiTm.no_tm_ada.trim(), no_tm_gudang: nilaiTm.no_tm_gudang.trim() }, 'Gagal mengirim ulang', ['MO dikirim', `MO ${m.no_mo} dikirim ulang ke Pengadaan.`])}
+          />
+          <Tombol
+            garis
+            bahaya
+            label="Batalkan MO"
+            mati={proses}
+            onPress={() => Alert.alert('Batalkan MO?', `MO ${m.no_mo} dibatalkan dan nomornya tidak bisa dipakai lagi. ${m.anggota.length} pengolahan dilepas dan bisa digabung ke MO baru atau ditolak satu per satu.`, [
+              { text: 'Kembali', style: 'cancel' },
+              { text: 'Batalkan MO', style: 'destructive', onPress: () => void jalankan('batal', {}, 'Gagal membatalkan MO', ['MO dibatalkan', `MO ${m.no_mo} dibatalkan.`]) },
             ])}
           />
         </View>

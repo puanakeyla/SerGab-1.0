@@ -180,10 +180,7 @@ class PengolahanStageService
         return DB::transaction(function () use ($pengolahan, $actor, $role, $index, $stages, $tahapDiperiksa, $tanggalOut) {
             $this->kunci($this->dataTahap($pengolahan, $tahapDiperiksa), $actor);
 
-            if ($role === 'operasi') {
-                $pengolahan->update(['current_stage' => 'pengadaan', 'status' => 'menunggu_review']);
-                $this->beriNotifikasi($pengolahan, $actor, 'pengadaan', 'Pengolahan menunggu diperiksa');
-            } elseif ($role === 'pengadaan') {
+            if ($role === 'pengadaan') {
                 foreach (['gudang', 'ub_jastasma'] as $pemilik) {
                     $this->kunci($this->dataTahap($pengolahan, $pemilik), $actor);
                 }
@@ -356,13 +353,15 @@ class PengolahanStageService
      * Kirim MO ke Pengadaan: data tahap 2 tiap anggota dikunci (sama dengan Operasi menekan
      * Terima) dan semua anggota ikut pindah ke tahap Pengadaan.
      */
-    public function kirimMo(Mo $mo, User $actor): Mo
+    public function kirimMo(Mo $mo, User $actor, array $nomorTm = []): Mo
     {
-        return DB::transaction(function () use ($mo, $actor) {
+        return DB::transaction(function () use ($mo, $actor, $nomorTm) {
             $mo = Mo::query()->lockForUpdate()->findOrFail($mo->id);
             if (! in_array($mo->status, ['draft', 'ditolak'], true)) {
-                $this->statusTidakSesuai('MO sudah dikirim ke Pengadaan.');
+                $this->statusTidakSesuai($mo->status === 'dibatalkan' ? 'MO sudah dibatalkan.' : 'MO sudah dikirim ke Pengadaan.');
             }
+            // Kirim ulang setelah ditolak boleh sekaligus membetulkan Nomor TM.
+            $mo->fill(array_filter($nomorTm, fn ($v) => filled($v)));
             if (! $mo->no_tm_ada || ! $mo->no_tm_gudang) {
                 throw ValidationException::withMessages(array_filter([
                     'no_tm_ada' => $mo->no_tm_ada ? null : ['Nomor TM ADA wajib diisi sebelum dikirim.'],
@@ -380,18 +379,62 @@ class PengolahanStageService
             }
             $mo->update(['current_stage' => 'pengadaan', 'status' => 'menunggu_review']);
             AuditLog::create(['mo_id' => $mo->id, 'user_id' => $actor->id, 'aksi' => 'kirim_mo', 'detail' => ['pengolahan_gabah_ids' => $anggota->modelKeys()]]);
-            foreach ($this->petugas('pengadaan', $actor) as $user) {
-                Notifikasi::create([
-                    'user_id' => $user->id,
-                    'actor_id' => $actor->id,
-                    'tipe' => 'mo',
-                    'judul' => 'MO menunggu diperiksa',
-                    'pesan' => "MO {$mo->no_mo}: {$anggota->count()} pengolahan menunggu diperiksa",
-                    'data' => ['mo_id' => $mo->id],
-                ]);
-            }
+            $this->beriNotifikasiMo($mo, $actor, 'pengadaan', 'MO menunggu diperiksa', "MO {$mo->no_mo}: {$anggota->count()} pengolahan menunggu diperiksa");
 
             return $mo;
+        });
+    }
+
+    /**
+     * Pengadaan mengembalikan MO ke Operasi dengan alasan. MO & anggotanya kembali ke tahap Operasi
+     * berstatus ditolak; anggota tetap di MO ini. Operasi lalu mengirim ulang (bila cukup membetulkan
+     * Nomor TM) atau membatalkan MO supaya anggotanya bisa ditolak satu per satu ke tahap sebelumnya.
+     */
+    public function tolakMo(Mo $mo, User $actor, string $alasan): Mo
+    {
+        return DB::transaction(function () use ($mo, $actor, $alasan) {
+            $mo = Mo::query()->lockForUpdate()->findOrFail($mo->id);
+            if ($mo->current_stage !== 'pengadaan' || $mo->status !== 'menunggu_review') {
+                $this->statusTidakSesuai('MO tidak sedang menunggu diperiksa Pengadaan.');
+            }
+            $anggota = $mo->anggota()->lockForUpdate()->get();
+            foreach ($anggota as $pengolahan) {
+                // Baris per anggota supaya halaman pengolahan ikut menampilkan alasan penolakannya.
+                RiwayatPenolakan::create([
+                    'pengolahan_gabah_id' => $pengolahan->id,
+                    'mo_id' => $mo->id,
+                    'tahap' => 'pengadaan',
+                    'catatan' => $alasan,
+                    'ditolak_oleh' => $actor->id,
+                    'ditolak_pada' => now(),
+                ]);
+                $pengolahan->update(['current_stage' => 'operasi', 'status' => 'ditolak']);
+            }
+            $mo->update(['current_stage' => 'operasi', 'status' => 'ditolak']);
+            AuditLog::create(['mo_id' => $mo->id, 'user_id' => $actor->id, 'aksi' => 'tolak_mo', 'detail' => ['alasan' => $alasan]]);
+            $this->beriNotifikasiMo($mo, $actor, 'operasi', 'MO dikembalikan Pengadaan', "MO {$mo->no_mo} dikembalikan — {$alasan}");
+
+            return $mo;
+        });
+    }
+
+    /**
+     * Operasi membatalkan MO yang belum dikirim atau dikembalikan Pengadaan. Anggota dilepas dan
+     * kembali jadi kandidat MO di tahap Operasi; nomor MO tetap terpakai (tercatat di audit log).
+     */
+    public function batalkanMo(Mo $mo, User $actor): Mo
+    {
+        return DB::transaction(function () use ($mo, $actor) {
+            $mo = Mo::query()->lockForUpdate()->findOrFail($mo->id);
+            if (! in_array($mo->status, ['draft', 'ditolak'], true)) {
+                $this->statusTidakSesuai('Hanya MO yang belum dikirim atau dikembalikan Pengadaan yang bisa dibatalkan.');
+            }
+            $ids = $mo->anggota()->lockForUpdate()->pluck('id')->all();
+            PengolahanGabah::query()->whereKey($ids)->update(['mo_id' => null]);
+            $mo->update(['status' => 'dibatalkan']);
+            AuditLog::create(['mo_id' => $mo->id, 'user_id' => $actor->id, 'aksi' => 'batalkan_mo', 'detail' => ['pengolahan_gabah_ids' => $ids]]);
+
+            return $mo->unsetRelation('anggota');
         });
     }
 
@@ -423,16 +466,7 @@ class PengolahanStageService
                 throw ValidationException::withMessages(['no_out' => ['Nomor OUT sudah digunakan.']]);
             }
             AuditLog::create(['mo_id' => $mo->id, 'user_id' => $actor->id, 'aksi' => 'terima_mo', 'detail' => ['no_out' => $noOut, 'tanggal_out' => $tanggalOut]]);
-            foreach ($this->petugas('operasi', $actor) as $user) {
-                Notifikasi::create([
-                    'user_id' => $user->id,
-                    'actor_id' => $actor->id,
-                    'tipe' => 'mo',
-                    'judul' => 'MO disetujui Pengadaan',
-                    'pesan' => "MO {$mo->no_mo} selesai, Nomor OUT {$noOut}",
-                    'data' => ['mo_id' => $mo->id],
-                ]);
-            }
+            $this->beriNotifikasiMo($mo, $actor, 'operasi', 'MO disetujui Pengadaan', "MO {$mo->no_mo} selesai, Nomor OUT {$noOut}");
 
             return $mo;
         });
@@ -531,10 +565,11 @@ class PengolahanStageService
             1 => $this->dataTahap($pengolahan, $stages[0])?->locked_at
                 ? $isi
                 : ($pengolahan->status === 'menunggu_review' ? ['terima', 'tolak'] : []),
-            // Operasi juga bertindak saat Pengadaan mengembalikan (status ditolak). `masuk_mo`
-            // membuat web/mobile menampilkan form Gabungkan ke MO menggantikan tombol Terima.
-            // ponytail: `terima` per-pengolahan tetap ada sampai review MO oleh Pengadaan dibuat.
-            2 => ['masuk_mo', 'terima', 'tolak'],
+            // Operasi meneruskan ke Pengadaan hanya lewat MO (`masuk_mo` = form Gabungkan ke MO),
+            // atau mengembalikan ke tahap sebelumnya.
+            2 => ['masuk_mo', 'tolak'],
+            // Jalur lama: pengolahan yang sempat diteruskan Operasi tanpa MO sebelum review MO ada.
+            // Pengolahan baru selalu ber-MO sehingga tertahan oleh cek mo_id di atas.
             3 => $pengolahan->status === 'menunggu_review' ? ['terima', 'tolak'] : [],
             default => [],
         };
@@ -657,6 +692,20 @@ class PengolahanStageService
                 'judul' => $judul,
                 'pesan' => "{$pengolahan->no_pengolahan}: {$judul}".($alasan ? " — {$alasan}" : ''),
                 'data' => ['pengolahan_gabah_id' => $pengolahan->id, 'alur' => $pengolahan->alur],
+            ]);
+        }
+    }
+
+    private function beriNotifikasiMo(Mo $mo, User $actor, string $role, string $judul, string $pesan): void
+    {
+        foreach ($this->petugas($role, $actor) as $user) {
+            Notifikasi::create([
+                'user_id' => $user->id,
+                'actor_id' => $actor->id,
+                'tipe' => 'mo',
+                'judul' => $judul,
+                'pesan' => $pesan,
+                'data' => ['mo_id' => $mo->id],
             ]);
         }
     }

@@ -97,8 +97,12 @@ export default function PengolahanDetail() {
                 {t.tahap === 'pengadaan' && p.mo_id && t.status !== 'belum' && (
                   <Tombol garis={!aktif || p.status === 'selesai'} label={`${p.no_mo ? `MO ${p.no_mo}` : 'Detail MO'}${aktif && p.status !== 'selesai' ? ' · terbitkan OUT' : ''} →`} onPress={() => router.push({ pathname: '/mo-detail', params: { id: String(p.mo_id) } })} />
                 )}
+                {/* MO dikembalikan Pengadaan: Operasi mengirim ulang/membatalkan dari layar MO. */}
+                {t.tahap === 'operasi' && aktif && p.mo_id && (
+                  <Tombol label={`${p.no_mo ? `MO ${p.no_mo}` : 'Detail MO'} · kirim ulang / batalkan →`} onPress={() => router.push({ pathname: '/mo-detail', params: { id: String(p.mo_id) } })} />
+                )}
                 {/* Operasi meneruskan lewat MO (sama dengan web GabungMoForm). */}
-                {aktif && t.tahap === 'operasi' && (aksi.includes('masuk_mo') || aksi.includes('terima')) && (
+                {aktif && t.tahap === 'operasi' && aksi.includes('masuk_mo') && (
                   <Tombol label="Gabungkan LHPK jadi MO →" onPress={() => router.push({ pathname: '/mo', params: { id: String(p.id) } })} />
                 )}
                 {/* Koreksi hanya untuk pengolahan selesai, di tahap milik petugas yang login (kontrak API #9). */}
@@ -155,7 +159,7 @@ function PanelPeriksa({ p, diperiksa, onBerubah }: { p: Pengolahan; diperiksa: s
   return (
     <View style={gaya.panel}>
       <Text style={s.label}>
-        Giliran Anda memeriksa data {STAGE[diperiksa]}. Terima untuk mengunci datanya{p.current_stage === 'operasi' ? ' dan meneruskan ke Pengadaan' : isPengadaan ? ' dan menerbitkan Nomor OUT' : ''}, atau tolak untuk mengembalikannya.
+        Giliran Anda memeriksa data {STAGE[diperiksa]}. {p.aksi_tersedia.includes('terima') ? `Terima untuk mengunci datanya${isPengadaan ? ' dan menerbitkan Nomor OUT' : ''}, atau tolak` : 'Gabungkan ke MO, atau tolak'} untuk mengembalikannya.
       </Text>
       {isPengadaan && <TextInput style={s.input} value={tanggalOut} onChangeText={setTanggalOut} placeholder="Tanggal OUT (YYYY-MM-DD)" accessibilityLabel="Tanggal OUT" />}
       {!p.aksi_tersedia.includes('masuk_mo') && <Tombol

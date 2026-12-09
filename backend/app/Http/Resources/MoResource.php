@@ -10,10 +10,14 @@ use Illuminate\Http\Resources\Json\JsonResource;
 /** Bentuk objek Mo sesuai kontrak API bagian 2; total dihitung dari anggota, tidak disimpan. */
 class MoResource extends JsonResource
 {
+    /** Dipakai juga MoController::index untuk eager load, supaya daftar tidak N+1. */
+    public const RELASI = ['makloon:id,nama_maklon', 'anggota.hgl', 'anggota.lhpk', 'anggota.gudang:id,nama_gudang', 'riwayatPenolakan'];
+
     public function toArray(Request $request): array
     {
         /** @var Mo $mo */
-        $mo = $this->resource->loadMissing(['makloon:id,nama_maklon', 'anggota.hgl', 'anggota.lhpk', 'anggota.gudang:id,nama_gudang']);
+        $mo = $this->resource->loadMissing(self::RELASI);
+        $tolak = $mo->riwayatPenolakan->last();
 
         return [
             'id' => $mo->id,
@@ -27,6 +31,7 @@ class MoResource extends JsonResource
             'total_hgl_kg' => round($mo->anggota->sum(fn (PengolahanGabah $p) => (float) $p->hgl?->hgl_kg), 2),
             'no_out' => $mo->no_out,
             'tanggal_out' => $mo->tanggal_out?->toDateString(),
+            'penolakan_terakhir' => $tolak ? ['catatan' => $tolak->catatan, 'ditolak_pada' => $tolak->ditolak_pada] : null,
             'anggota' => $mo->anggota->map(fn (PengolahanGabah $p) => [
                 'id' => $p->id,
                 'no_pengolahan' => $p->no_pengolahan,
